@@ -38,11 +38,16 @@ impl CdpClient {
 
     /// Discovers the browser WebSocket endpoint from an engine's
     /// `--remote-debugging-port` (GET `http://127.0.0.1:<port>/json/version`).
+    ///
+    /// The engine's DevTools HTTP server answers with a complete body but does
+    /// not reliably close the connection (even with `Connection: close`), so
+    /// the response is read incrementally until the JSON parses, with a hard
+    /// deadline. Chunked framing is tolerated.
     pub async fn discover_ws_endpoint(port: u16) -> Result<String, SolError> {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
         let mut stream = tokio::net::TcpStream::connect(("127.0.0.1", port))
             .await
             .map_err(|e| SolError::Engine(format!("engine port {port} not reachable: {e}")))?;
-        use tokio::io::{AsyncReadExt, AsyncWriteExt};
         stream
             .write_all(
                 format!("GET /json/version HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n")
@@ -50,26 +55,39 @@ impl CdpClient {
             )
             .await
             .map_err(|e| SolError::Engine(e.to_string()))?;
-        let mut raw = Vec::new();
-        stream
-            .read_to_end(&mut raw)
-            .await
-            .map_err(|e| SolError::Engine(e.to_string()))?;
-        let text = String::from_utf8_lossy(&raw);
-        let body = text
-            .split_once("\r\n\r\n")
-            .map(|(_, body)| body)
-            .unwrap_or(&text);
-        let body = decode_chunked(body);
-        // Tolerate trailing framing noise: parse the first JSON value from the
-        // first '{' onward.
-        let json_text = body
-            .find('{')
-            .map(|at| &body[at..])
-            .ok_or_else(|| SolError::Engine("engine /json/version had no JSON body".to_string()))?;
-        let value: Value = serde_json::from_str(json_text.trim_end_matches(['\r', '\n', '0']))
-            .or_else(|_| serde_json::from_str(json_text))
-            .map_err(|e| SolError::Engine(format!("bad /json/version payload: {e}")))?;
+
+        let mut raw: Vec<u8> = Vec::new();
+        let mut buf = [0u8; 4096];
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
+        let mut parsed: Option<Value> = None;
+        loop {
+            let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
+            if remaining.is_zero() {
+                break;
+            }
+            match tokio::time::timeout(remaining, stream.read(&mut buf)).await {
+                Ok(Ok(0)) => break,
+                Ok(Ok(n)) => {
+                    raw.extend_from_slice(&buf[..n]);
+                    if let Some(value) = parse_ws_endpoint_body(&raw) {
+                        parsed = Some(value);
+                        break;
+                    }
+                }
+                Ok(Err(error)) => {
+                    return Err(SolError::Engine(format!("read /json/version: {error}")));
+                }
+                Err(_) => break,
+            }
+        }
+        let value = parsed
+            .or_else(|| parse_ws_endpoint_body(&raw))
+            .ok_or_else(|| {
+                SolError::Engine(format!(
+                    "engine /json/version had no parseable JSON body ({} bytes read)",
+                    raw.len()
+                ))
+            })?;
         value
             .get("webSocketDebuggerUrl")
             .and_then(Value::as_str)
@@ -402,6 +420,20 @@ impl CdpClient {
     }
 }
 
+/// Extracts the first JSON object from an HTTP response buffer (headers
+/// stripped, chunked framing tolerated, trailing bytes ignored).
+fn parse_ws_endpoint_body(raw: &[u8]) -> Option<Value> {
+    let text = std::str::from_utf8(raw).ok()?;
+    let body = text
+        .split_once("\r\n\r\n")
+        .map(|(_, body)| body)
+        .unwrap_or(text);
+    let body = decode_chunked(body);
+    let at = body.find('{')?;
+    let mut stream = serde_json::Deserializer::from_str(&body[at..]).into_iter::<Value>();
+    stream.next().and_then(Result::ok)
+}
+
 /// Strips HTTP/1.1 chunked transfer framing if present (the DevTools HTTP
 /// server may respond chunked); passes other bodies through unchanged.
 fn decode_chunked(body: &str) -> String {
@@ -480,5 +512,15 @@ mod tests {
         let framed = "1a\r\n{\"webSocketDebuggerUrl\":x}\r\n0\r\n\r\n";
         assert_eq!(decode_chunked(framed), "{\"webSocketDebuggerUrl\":x}");
         assert_eq!(decode_chunked("{\"a\":1}"), "{\"a\":1}");
+    }
+
+    #[test]
+    fn parse_ws_endpoint_body_reads_json_past_headers() {
+        let raw = b"HTTP/1.1 200 OK\r\nContent-Length: 449\r\nContent-Type: application/json\r\n\r\n{\n   \"Browser\": \"HeadlessChrome/158\",\n   \"webSocketDebuggerUrl\": \"ws://127.0.0.1:9337/devtools/browser/abc\"\n}";
+        let value = parse_ws_endpoint_body(raw).expect("parses");
+        assert_eq!(
+            value.get("webSocketDebuggerUrl").and_then(Value::as_str),
+            Some("ws://127.0.0.1:9337/devtools/browser/abc")
+        );
     }
 }
