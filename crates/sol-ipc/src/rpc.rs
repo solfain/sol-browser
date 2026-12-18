@@ -506,7 +506,9 @@ pub async fn run_method(app: &Arc<AppState>, method: &str, params: &Value) -> Rp
         "profiles.create" => {
             let name = params.get("name").and_then(Value::as_str).unwrap_or("Profile");
             let mut mgr = app.profiles.lock().unwrap_or_else(|p| p.into_inner());
-            let profile = mgr.create(name).map_err(to_rpc_error)?;
+            let profile = mgr
+                .create(name, chrono::Utc::now().timestamp_millis())
+                .map_err(to_rpc_error)?;
             serde_json::to_value(profile).map_err(RpcError::internal)
         }
         "profiles.list" => {
@@ -521,7 +523,7 @@ pub async fn run_method(app: &Arc<AppState>, method: &str, params: &Value) -> Rp
         }
         "downloads.list" => {
             let model = app.downloads.lock().unwrap_or_else(|p| p.into_inner());
-            Ok(serde_json::to_value(model.all()).unwrap_or_else(|_| json!([])))
+            Ok(serde_json::to_value(model.list()).unwrap_or_else(|_| json!([])))
         }
 
         other => Err(RpcError::method_not_found(other)),
