@@ -1,10 +1,11 @@
 name: Rust
 
 # Compile + test gate for the SOL application layer. This sandbox has no Rust
-# toolchain, so CI is the authoritative build verifier. The workspace lints
-# (`unsafe_code = "deny"`, clippy `unwrap_used`/`expect_used` = "deny") are
-# enforced by the clippy step; style-level clippy lints stay warnings until a
-# formatting pass is possible.
+# toolchain and cannot reach the CI log service, so the build step converts
+# cargo JSON diagnostics into ::error:: workflow commands — check-run
+# annotations are readable through api.github.com and act as the fix loop.
+# The workspace lints (`unsafe_code = "deny"`, clippy `unwrap_used`/
+# `expect_used` = "deny") are enforced by the clippy step.
 
 on:
   push:
@@ -25,6 +26,7 @@ jobs:
     defaults:
       run:
         working-directory: crates
+        shell: bash
     steps:
       - uses: actions/checkout@v4
       - name: Install Rust (stable)
@@ -32,9 +34,55 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: crates
-      - name: Build
-        run: cargo build --workspace
-      - name: Test
-        run: cargo test --workspace
+
+      - name: Build (annotated)
+        run: |
+          set +e
+          cargo build --workspace --message-format=json > build.json 2> build.err
+          code=$?
+          jq -r '
+            select(.reason == "compiler-message" and .message.level == "error") |
+            .message as $m |
+            ($m.spans | map(select(.is_primary)) | first) as $s |
+            ($m.message | gsub("[\\r\\n]"; " ")) as $text |
+            if $s then
+              "::error file=\($s.file),line=\($s.line),title=rustc::\($text)"
+            else
+              "::error title=rustc::\($text)"
+            end
+          ' build.json | head -20
+          if [ "$code" -ne 0 ]; then
+            echo "::error title=cargo build::cargo build failed with exit code $code (see annotations)"
+          fi
+          exit $code
+
+      - name: Test (annotated)
+        run: |
+          set +e
+          cargo test --workspace > test.out 2>&1
+          code=$?
+          cat test.out
+          if [ "$code" -ne 0 ]; then
+            grep -E '^(test .* FAILED|thread .* panicked|assertion)' test.out | head -10 | \
+              sed 's/^/::error title=cargo test::/' \
+              || echo "::error title=cargo test::cargo test failed with exit code $code"
+          fi
+          exit $code
+
       - name: Clippy (deny lints enforced)
-        run: cargo clippy --workspace --all-targets
+        run: |
+          set +e
+          cargo clippy --workspace --all-targets --message-format=json > clippy.json 2> clippy.err
+          code=$?
+          jq -r '
+            select(.reason == "compiler-message" and .message.level == "error") |
+            .message as $m |
+            ($m.spans | map(select(.is_primary)) | first) as $s |
+            ($m.message | gsub("[\\r\\n]"; " ")) as $text |
+            if $s then
+              "::error file=\($s.file),line=\($s.line),title=clippy::\($text)"
+            else
+              "::error title=clippy::\($text)"
+            end
+          ' clippy.json | head -20
+          exit $code
