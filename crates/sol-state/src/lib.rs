@@ -186,7 +186,8 @@ mod tests {
             other => panic!("unexpected item: {other:?}"),
         }
         assert!(matches!(stack.pop(), Some(ClosedItem::Tab(t)) if t.tab_id == TabId::new(2)));
-        assert!(stack.pop().is_some());
+        // Tab(1) was evicted by the cap, so the stack is exhausted now.
+        assert!(stack.pop().is_none());
         assert!(stack.is_empty());
     }
 }

@@ -162,7 +162,10 @@ mod tests {
         assert_eq!(manager.current(), Some(&id));
         let snapshot = manager.get(&id).unwrap().snapshot.clone();
         assert!(snapshot.is_default);
-        assert!(snapshot.path.ends_with("Profiles/p-") || snapshot.path.contains("Profiles/"));
+        // Component-wise prefix check keeps the test platform-agnostic
+        // (Windows builds paths with backslashes).
+        let expected_dir = PathBuf::from("/data/sol").join("Profiles");
+        assert!(Path::new(&snapshot.path).starts_with(&expected_dir));
         assert_eq!(manager.profile_dir(&id), PathBuf::from("/data/sol").join("Profiles").join(id.as_str()));
     }
 
