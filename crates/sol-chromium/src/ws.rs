@@ -50,8 +50,10 @@ impl WsConnection {
         let (event_tx, event_rx) = mpsc::unbounded_channel::<CdpEvent>();
         let pending: PendingMap = Arc::new(Mutex::new(HashMap::new()));
         let pending_reader = pending.clone();
+        let pong_writer = to_writer.clone();
 
-        // Reader task: routes responses to waiters and events to the stream.
+        // Reader task: routes responses to waiters, events to the stream and
+        // pongs back through the writer channel.
         let reader_task = tokio::spawn(async move {
             while let Some(message) = reader.next().await {
                 match message {
@@ -77,7 +79,7 @@ impl WsConnection {
                         }
                     }
                     Ok(Message::Ping(payload)) => {
-                        let _ = writer.send(Message::Pong(payload)).await;
+                        let _ = pong_writer.send(Message::Pong(payload)).await;
                     }
                     Ok(Message::Close(_)) | Err(_) => break,
                     _ => {}
