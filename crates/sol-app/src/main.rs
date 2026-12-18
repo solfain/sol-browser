@@ -115,7 +115,7 @@ async fn run(cli: Cli) -> anyhow::Result<i32> {
                 Err(error) => {
                     tracing::error!("could not attach browser service: {error}");
                     *mutex_lock(&app_for_service.engine_status) =
-                        format!("engine unreachable: {error}");
+                        format!("attach failed (engine unreachable): {error}");
                 }
             }
         });

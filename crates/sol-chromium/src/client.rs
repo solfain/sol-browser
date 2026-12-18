@@ -60,7 +60,15 @@ impl CdpClient {
             .split_once("\r\n\r\n")
             .map(|(_, body)| body)
             .unwrap_or(&text);
-        let value: Value = serde_json::from_str(body.trim())
+        let body = decode_chunked(body);
+        // Tolerate trailing framing noise: parse the first JSON value from the
+        // first '{' onward.
+        let json_text = body
+            .find('{')
+            .map(|at| &body[at..])
+            .ok_or_else(|| SolError::Engine("engine /json/version had no JSON body".to_string()))?;
+        let value: Value = serde_json::from_str(json_text.trim_end_matches(['\r', '\n', '0']))
+            .or_else(|_| serde_json::from_str(json_text))
             .map_err(|e| SolError::Engine(format!("bad /json/version payload: {e}")))?;
         value
             .get("webSocketDebuggerUrl")
@@ -394,6 +402,36 @@ impl CdpClient {
     }
 }
 
+/// Strips HTTP/1.1 chunked transfer framing if present (the DevTools HTTP
+/// server may respond chunked); passes other bodies through unchanged.
+fn decode_chunked(body: &str) -> String {
+    let trimmed = body.trim_start();
+    let is_chunked = trimmed
+        .split_once("\r\n")
+        .map(|(first, _)| !first.is_empty() && first.chars().all(|c| c.is_ascii_hexdigit()))
+        .unwrap_or(false);
+    if !is_chunked {
+        return body.to_string();
+    }
+    let mut out = String::new();
+    let mut rest = trimmed;
+    loop {
+        let Some((size_line, tail)) = rest.split_once("\r\n") else {
+            break;
+        };
+        let Ok(size) = usize::from_str_radix(size_line.trim(), 16) else {
+            break;
+        };
+        if size == 0 {
+            break;
+        }
+        let take = size.min(tail.len());
+        out.push_str(&tail[..take]);
+        rest = tail[take..].trim_start_matches("\r\n");
+    }
+    out
+}
+
 /// Minimal base64 decoder (standard alphabet, with padding) — avoids a dep.
 fn base64_decode(input: &str) -> Option<Vec<u8>> {
     fn val(c: u8) -> Option<u32> {
@@ -435,5 +473,12 @@ mod tests {
         assert_eq!(base64_decode("aGVsbG8="), Some(b"hello".to_vec()));
         assert_eq!(base64_decode("aGVsbG8h"), Some(b"hello!".to_vec()));
         assert!(base64_decode("!!").is_none());
+    }
+
+    #[test]
+    fn decode_chunked_handles_framing() {
+        let framed = "1a\r\n{\"webSocketDebuggerUrl\":x}\r\n0\r\n\r\n";
+        assert_eq!(decode_chunked(framed), "{\"webSocketDebuggerUrl\":x}");
+        assert_eq!(decode_chunked("{\"a\":1}"), "{\"a\":1}");
     }
 }

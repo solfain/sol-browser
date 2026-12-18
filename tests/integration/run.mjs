@@ -250,9 +250,11 @@ async function main() {
     const status = await rpc("app.status");
     await waitFor(async () => {
       const s = await rpc("app.status");
-      return String(s.engine_status).includes("running");
-    }, "engine attach", 45000);
-    ok("sol started with engine", status.version);
+      return s.engine_attached === true;
+    }, "engine attach", 45000).catch((err) => {
+      throw new Error(`${err.message} | app.status=${JSON.stringify(status)}`);
+    });
+    ok("sol started with engine attached", status.version);
 
     // ---- 1. new-tab page (light) ----
     const ntp = await rpc("tabs.create", { url: "", activate: true });

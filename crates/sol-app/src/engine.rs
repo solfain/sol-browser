@@ -111,6 +111,10 @@ pub fn spawn_monitor(
 
 fn set_status(app: &Arc<AppState>, status: String) {
     let mut current = mutex_lock(&app.engine_status);
+    // Attach/diagnostic failures are sticky so the poll loop cannot bury them.
+    if current.starts_with("engine unreachable") || current.starts_with("attach failed") {
+        return;
+    }
     if *current != status {
         *current = status;
     }
