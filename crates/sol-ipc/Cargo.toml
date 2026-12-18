@@ -25,5 +25,8 @@ axum.workspace = true
 tokio.workspace = true
 chrono.workspace = true
 
+[dev-dependencies]
+tower.workspace = true
+
 [lints]
 workspace = true

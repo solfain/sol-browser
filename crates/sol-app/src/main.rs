@@ -1,18 +1,21 @@
 //! `sol` — the SOL Browser application-layer entry point.
 //!
 //! Lifecycle owner: acquires the single-instance lock, initializes the
-//! application stores, serves `sol-ipc`, supervises the Chromium engine when
-//! configured, and saves a session snapshot on shutdown.
+//! application stores, serves `sol-ipc` (API + SOL window shell), supervises
+//! the Chromium engine when configured, runs the browser service over the
+//! engine's CDP endpoint, and saves a session snapshot on shutdown.
 //!
 //! Exit codes (following the verified `claw-server` convention):
 //! `0` clean shutdown, `1` startup/runtime failure, `2` IPC port conflict.
 
+mod browser;
 mod cli;
 mod engine;
 
 use std::sync::Arc;
 
 use clap::Parser;
+use sol_chromium::client::CdpClient;
 use sol_chromium::supervisor::{EngineProcessSpec, EngineSupervisor};
 use sol_ipc::state::{lock as mutex_lock, AppState};
 use sol_win::instance::SingleInstanceLock;
@@ -50,7 +53,11 @@ async fn run(cli: Cli) -> anyhow::Result<i32> {
     let app = Arc::new(AppState::new(cli.profile_root.clone(), token.clone()));
 
     // Bind IPC first so the engine can receive the final port via its bridge.
-    let listener = match tokio::net::TcpListener::bind(("127.0.0.1", cli.ipc_port)).await {
+    let bind_host: std::net::IpAddr = cli
+        .ipc_host
+        .parse()
+        .map_err(|e| anyhow::anyhow!("invalid --ipc-host {}: {e}", cli.ipc_host))?;
+    let listener = match tokio::net::TcpListener::bind((bind_host, cli.ipc_port)).await {
         Ok(listener) => listener,
         Err(error) => {
             eprintln!(
@@ -63,7 +70,7 @@ async fn run(cli: Cli) -> anyhow::Result<i32> {
     let addr = listener.local_addr()?;
     let endpoint_path = cli.profile_root.join("sol-ipc.json");
     sol_ipc::write_endpoint_file(&endpoint_path, addr.port(), &token)?;
-    tracing::info!("sol-ipc listening on http://{addr} (bearer token required)");
+    tracing::info!("sol-ipc + SOL shell listening on http://{addr} (bearer token required)");
 
     let engine_handle = match &cli.engine_path {
         Some(path) if EngineSupervisor::engine_binary_exists(path) => {
@@ -73,7 +80,7 @@ async fn run(cli: Cli) -> anyhow::Result<i32> {
                 cdp_port: cli.cdp_port,
                 app_port: Some(addr.port()),
                 app_token: Some(token.clone()),
-                extra_args: Vec::new(),
+                extra_args: cli.engine_args.clone(),
             };
             Some(spawn_monitor(app.clone(), spec, 2))
         }
@@ -91,14 +98,37 @@ async fn run(cli: Cli) -> anyhow::Result<i32> {
         }
     };
 
-    let router = sol_ipc::router(app.clone());
+    // Connect the browser service to the engine's CDP endpoint (if any).
+    if engine_handle.is_some() {
+        let app_for_service = app.clone();
+        let cdp_port = cli.cdp_port;
+        tokio::spawn(async move {
+            match CdpClient::connect_with_retry(cdp_port, 40).await {
+                Ok(client) => {
+                    let handle = browser::spawn(app_for_service.clone(), client);
+                    *mutex_lock(&app_for_service.engine) = Some(handle);
+                    *mutex_lock(&app_for_service.engine_status) =
+                        format!("running (CDP port {cdp_port})");
+                    app_for_service.publish(r#"{"type":"state"}"#);
+                    tracing::info!("browser service attached to engine CDP on port {cdp_port}");
+                }
+                Err(error) => {
+                    tracing::error!("could not attach browser service: {error}");
+                    *mutex_lock(&app_for_service.engine_status) =
+                        format!("engine unreachable: {error}");
+                }
+            }
+        });
+    }
+
+    let router = sol_ipc::build_router(app.clone());
     axum::serve(listener, router)
         .with_graceful_shutdown(shutdown_signal())
         .await?;
 
     // Clean shutdown: capture the session, clear discovery, stop the engine.
     let snapshot =
-        sol_ipc::rpc::capture_session(&app, chrono::Utc::now().timestamp_millis());
+        sol_ipc::capture_session(&app, chrono::Utc::now().timestamp_millis());
     let json = serde_json::to_string_pretty(&snapshot)?;
     std::fs::write(cli.profile_root.join("session.json"), json)?;
     mutex_lock(&app.session).save(snapshot);

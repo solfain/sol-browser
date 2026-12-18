@@ -11,7 +11,7 @@ pub struct CdpRequest {
     #[serde(default)]
     pub params: serde_json::Value,
     /// Flat session handle for page-targeted commands.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default, rename = "sessionId", skip_serializing_if = "Option::is_none")]
     pub session_id: Option<String>,
 }
 
@@ -39,6 +39,6 @@ pub struct CdpEvent {
     pub method: String,
     #[serde(default)]
     pub params: serde_json::Value,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default, rename = "sessionId", skip_serializing_if = "Option::is_none")]
     pub session_id: Option<String>,
 }

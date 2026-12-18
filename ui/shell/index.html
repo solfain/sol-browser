@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SOL</title>
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div class="window" id="window">
+
+  <!-- Row 1: tab strip (Comet-style: tabs live in the titlebar band) -->
+  <header class="titlebar" id="titlebar">
+    <div class="brand" title="SOL Browser">
+      <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="5.2" fill="currentColor"/>
+        <g stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+          <path d="M12 1.8v3.1"/><path d="M12 19.1v3.1"/>
+          <path d="M1.8 12h3.1"/><path d="M19.1 12h3.1"/>
+          <path d="M4.8 4.8l2.2 2.2"/><path d="M17 17l2.2 2.2"/>
+          <path d="M19.2 4.8L17 7"/><path d="M7 17l-2.2 2.2"/>
+        </g>
+      </svg>
+      <span class="brand-word">SOL</span>
+    </div>
+    <div class="tabstrip" id="tabstrip" role="tablist" aria-label="Open tabs"></div>
+    <button class="newtab-btn" id="newtab-btn" title="New tab (Ctrl+T)" aria-label="New tab">
+      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+  </header>
+
+  <!-- Row 2: toolbar -->
+  <div class="toolbar" id="toolbar">
+    <div class="navgroup">
+      <button class="icon-btn" id="back-btn" title="Back (Alt+←)" aria-label="Back" disabled>
+        <svg viewBox="0 0 24 24"><path d="M15 19l-7-7 7-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button class="icon-btn" id="fwd-btn" title="Forward (Alt+→)" aria-label="Forward" disabled>
+        <svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button class="icon-btn" id="reload-btn" title="Reload (Ctrl+R)" aria-label="Reload">
+        <svg id="reload-icon" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <svg id="stop-icon" class="hidden" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor"/></svg>
+      </button>
+    </div>
+
+    <form class="omnibox-wrap" id="omnibox-form" autocomplete="off">
+      <div class="omnibox" id="omnibox">
+        <span class="omni-icon" id="omni-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M15.6 15.6L20 20" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </span>
+        <input id="omnibox-input" type="text" spellcheck="false" placeholder="Search the web or enter an address" aria-label="Address and search bar">
+        <button type="button" class="omni-action" id="bookmark-btn" title="Bookmark this page" aria-label="Bookmark this page">
+          <svg viewBox="0 0 24 24"><path id="bookmark-shape" d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+      <div class="omni-suggestions hidden" id="omni-suggestions"></div>
+    </form>
+
+    <div class="tool-actions">
+      <button class="icon-btn" id="theme-btn" title="Switch theme" aria-label="Switch theme">
+        <svg id="theme-light-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.8v2.2M12 19v2.2M2.8 12H5M19 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+        <svg id="theme-dark-icon" class="hidden" viewBox="0 0 24 24"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+      </button>
+      <button class="icon-btn" id="menu-btn" title="Main menu" aria-label="Main menu" aria-haspopup="true" aria-expanded="false">
+        <svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="loadbar" id="loadbar" aria-hidden="true"><div class="loadbar-fill" id="loadbar-fill"></div></div>
+  </div>
+
+  <!-- Content: real page area + new-tab page -->
+  <main class="content" id="content">
+    <div class="page-area hidden" id="page-area">
+      <img id="page-frame" class="page-frame" alt="Web page content" draggable="false">
+      <div class="page-input" id="page-input" tabindex="-1"></div>
+    </div>
+    <section class="ntp hidden" id="ntp">
+      <div class="ntp-inner">
+        <div class="ntp-mark">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="5.2" fill="currentColor"/>
+            <g stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+              <path d="M12 1.8v3.1"/><path d="M12 19.1v3.1"/><path d="M1.8 12h3.1"/><path d="M19.1 12h3.1"/>
+              <path d="M4.8 4.8l2.2 2.2"/><path d="M17 17l2.2 2.2"/><path d="M19.2 4.8L17 7"/><path d="M7 17l-2.2 2.2"/>
+            </g>
+          </svg>
+          <h1>SOL</h1>
+        </div>
+        <p class="ntp-tagline">A calmer window onto the web.</p>
+        <form class="ntp-search" id="ntp-search-form">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M15.6 15.6L20 20" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <input id="ntp-search-input" type="text" spellcheck="false" placeholder="Search the web or enter an address" aria-label="Search from the new tab page">
+        </form>
+        <div class="ntp-widgets">
+          <div class="ntp-widget ntp-clock" id="ntp-clock" aria-label="Local time">
+            <div class="clock-time" id="clock-time">--:--</div>
+            <div class="clock-date" id="clock-date"></div>
+          </div>
+          <div class="ntp-widget ntp-links" id="ntp-links">
+            <div class="widget-label">Pick up where you left off</div>
+            <div class="links-row" id="links-row"></div>
+          </div>
+        </div>
+      </div>
+      <footer class="ntp-footer">
+        <span id="ntp-status">Engine: checking…</span>
+        <span id="ntp-version">SOL</span>
+      </footer>
+    </section>
+  </main>
+
+  <!-- Menu popover -->
+  <div class="menu hidden" id="menu" role="menu" aria-label="Main menu">
+    <div class="menu-page" id="menu-main">
+      <button class="menu-item" data-action="new-tab" role="menuitem">
+        <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <span>New tab</span><kbd>Ctrl+T</kbd>
+      </button>
+      <button class="menu-item" data-action="new-window" role="menuitem">
+        <svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M4 9h16" stroke="currentColor" stroke-width="1.7"/></svg>
+        <span>New window</span>
+      </button>
+      <button class="menu-item" data-action="reopen" role="menuitem" id="reopen-item">
+        <svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v5h5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>Reopen closed tab</span><kbd>Ctrl+Shift+T</kbd>
+      </button>
+      <div class="menu-sep"></div>
+      <button class="menu-item" data-action="history" role="menuitem">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 8v4.5l3 1.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+        <span>History</span><span class="chev">›</span>
+      </button>
+      <button class="menu-item" data-action="bookmarks" role="menuitem">
+        <svg viewBox="0 0 24 24"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+        <span>Bookmarks</span><span class="chev">›</span>
+      </button>
+      <button class="menu-item" data-action="theme" role="menuitem">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 2.8v2.2M12 19v2.2M2.8 12H5M19 12h2.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        <span>Appearance</span><span class="chev">›</span>
+      </button>
+      <div class="menu-sep"></div>
+      <button class="menu-item" data-action="settings" role="menuitem">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 2.8l1.2 2.2 2.4-.6 1 2.3 2.3 1-.6 2.4 2.2 1.2-2.2 1.2.6 2.4-2.3 1-1 2.3-2.4-.6L12 21.2l-1.2-2.2-2.4.6-1-2.3-2.3-1 .6-2.4L3.5 12l2.2-1.2-.6-2.4 2.3-1 1-2.3 2.4.6z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>
+        <span>Settings</span><span class="chev">›</span>
+      </button>
+      <button class="menu-item" data-action="about" role="menuitem">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 11v5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="12" cy="8" r="1" fill="currentColor"/></svg>
+        <span>About SOL</span><span class="chev">›</span>
+      </button>
+    </div>
+    <div class="menu-page hidden" id="menu-history">
+      <div class="menu-head"><button class="menu-back" data-back>‹</button><span>History</span></div>
+      <div class="menu-list" id="history-list"></div>
+    </div>
+    <div class="menu-page hidden" id="menu-bookmarks">
+      <div class="menu-head"><button class="menu-back" data-back>‹</button><span>Bookmarks</span></div>
+      <div class="menu-list" id="bookmarks-list"></div>
+    </div>
+    <div class="menu-page hidden" id="menu-theme">
+      <div class="menu-head"><button class="menu-back" data-back>‹</button><span>Appearance</span></div>
+      <div class="theme-choices" id="theme-choices">
+        <button class="theme-choice" data-theme-choice="light"><span class="swatch swatch-light"></span>Light</button>
+        <button class="theme-choice" data-theme-choice="dark"><span class="swatch swatch-dark"></span>Dark</button>
+        <button class="theme-choice" data-theme-choice="system"><span class="swatch swatch-system"></span>System</button>
+      </div>
+    </div>
+    <div class="menu-page hidden" id="menu-settings">
+      <div class="menu-head"><button class="menu-back" data-back>‹</button><span>Settings</span></div>
+      <div class="settings-body">
+        <label class="settings-label" for="search-engine-select">Search engine</label>
+        <select id="search-engine-select" class="settings-select">
+          <option value="duckduckgo">DuckDuckGo</option>
+          <option value="google">Google</option>
+          <option value="bing">Bing</option>
+        </select>
+        <div class="settings-note">Address bar searches use this engine.</div>
+      </div>
+    </div>
+    <div class="menu-page hidden" id="menu-about">
+      <div class="menu-head"><button class="menu-back" data-back>‹</button><span>About SOL</span></div>
+      <div class="about-body">
+        <div class="about-mark">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5.2" fill="currentColor"/><g stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 1.8v3.1"/><path d="M12 19.1v3.1"/><path d="M1.8 12h3.1"/><path d="M19.1 12h3.1"/><path d="M4.8 4.8l2.2 2.2"/><path d="M17 17l2.2 2.2"/><path d="M19.2 4.8L17 7"/><path d="M7 17l-2.2 2.2"/></g></svg>
+        </div>
+        <div class="about-name">SOL Browser</div>
+        <div class="about-version" id="about-version">—</div>
+        <div class="about-engine" id="about-engine">Engine: —</div>
+        <div class="about-note">Original interface over the Chromium engine.<br>AGPL-3.0-or-later.</div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="/app.js"></script>
+</body>
+</html>

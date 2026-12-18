@@ -86,3 +86,76 @@ jobs:
             end
           ' clippy.json | head -20
           exit $code
+
+  browser:
+    name: browser (real engine integration)
+    runs-on: ubuntu-latest
+    needs: check
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust (stable) + musl
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y musl-tools
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-musl
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates
+
+      - name: Build portable `sol` (musl static)
+        working-directory: crates
+        run: |
+          set +e
+          cargo build --release -p sol-app --target x86_64-unknown-linux-musl --message-format=json > build.json 2> build.err
+          code=$?
+          jq -r '
+            select(.reason == "compiler-message" and .message.level == "error") |
+            .message as $m |
+            ($m.spans | map(select(.is_primary)) | first) as $s |
+            ($m.message | gsub("[\\\\r\\\\n]"; " ")) as $text |
+            if $s then
+              "::error file=\\($s.file),line=\\($s.line),title=rustc-musl::\\($text)"
+            else
+              "::error title=rustc-musl::\\($text)"
+            end
+          ' build.json | head -20
+          cat build.err | tail -20
+          exit $code
+
+      - name: Install Chrome for Testing (headless shell)
+        run: |
+          npx @puppeteer/browsers install chrome-headless-shell@stable --path "$HOME/browsers"
+          CHROME=$(find "$HOME/browsers" -name chrome-headless-shell -type f | head -1)
+          echo "CHROME=$CHROME" >> "$GITHUB_ENV"
+          "$CHROME" --version
+
+      - name: Integration tests (real websites + shell screenshots)
+        run: |
+          mkdir -p tests/bin
+          cp crates/target/x86_64-unknown-linux-musl/release/sol tests/bin/sol-linux-x64
+          chmod +x tests/bin/sol-linux-x64
+          SOL_BIN="$PWD/tests/bin/sol-linux-x64" \
+          ENGINE_BIN="$CHROME" \
+          OUT_DIR="$PWD/docs/screenshots" \
+            node tests/integration/run.mjs
+
+      - name: Publish artifacts (binary + screenshots)
+        run: |
+          git config user.name "sol-ci"
+          git config user.email "ci@sol.invalid"
+          git add tests/bin docs/screenshots 2>/dev/null || true
+          git add crates/Cargo.lock 2>/dev/null || true
+          if ! git diff --cached --quiet; then
+            git commit -m "ci: browser verification + screenshots [skip ci]"
+            git pull --rebase origin "${GITHUB_REF_NAME}" || true
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          else
+            echo "no artifact changes to publish"
+          fi
