@@ -184,13 +184,13 @@ async function main() {
   sol.stderr.on("data", (d) => process.stderr.write(`[sol] ${d}`));
   const solExited = new Promise((resolve) => sol.on("exit", (code) => resolve(code)));
 
-  // Note: no --headless flag — chrome-headless-shell is headless by nature and
-  // rejects the modern --headless switch. Regular Chrome accepts --headless=new.
+  // chrome-headless-shell is headless by nature (no --headless switch) and
+  // rejects startup URL targets ("Multiple targets are not supported"), so the
+  // viewer is launched exactly like the engine: flags only, no URL.
   const viewer = spawn(VIEWER_BIN, [
-    "--no-sandbox", "--disable-gpu", "--hide-scrollbars",
-    `--remote-debugging-port=${VIEWER_PORT}`, "--remote-allow-origins=*",
+    "--no-sandbox", "--disable-gpu",
+    `--remote-debugging-port=${VIEWER_PORT}`,
     "--user-data-dir", path.join(profileRoot, "viewer-profile"),
-    "about:blank",
   ], { stdio: ["ignore", "pipe", "pipe"] });
   let viewerErr = "";
   viewer.stdout.on("data", (d) => { viewerErr += d.toString(); });
