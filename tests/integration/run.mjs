@@ -261,10 +261,24 @@ async function main() {
     // ---- 2. address-bar navigation loads a real site ----
     const tab = await rpc("tabs.create", { url: "https://example.com/", activate: true });
     const tabId = tab.tab_id;
-    await waitFor(async () => {
-      const nav = await rpc("nav.state", { tab_id: tabId });
-      return !nav.is_loading && nav.url.startsWith("https://example.com");
-    }, "example.com navigation", 45000);
+    let lastNav = null;
+    let lastTab = null;
+    try {
+      await waitFor(async () => {
+        lastNav = await rpc("nav.state", { tab_id: tabId });
+        lastTab = await rpc("tabs.get", { id: tabId });
+        return !lastNav.is_loading && lastNav.url.startsWith("https://example.com");
+      }, "example.com navigation", 45000);
+    } catch (err) {
+      let frameBytes = -1;
+      try {
+        const r = await fetch(`${BASE}/frame/${tabId}?token=${TOKEN}`);
+        frameBytes = (await r.arrayBuffer()).byteLength;
+      } catch {}
+      throw new Error(
+        `${err.message} | nav=${JSON.stringify(lastNav)} tab=${JSON.stringify(lastTab)} frameBytes=${frameBytes}`,
+      );
+    }
     const tabInfo = await waitFor(async () => {
       const t = await rpc("tabs.get", { id: tabId });
       return t.title.includes("Example") ? t : null;
