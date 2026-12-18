@@ -91,8 +91,29 @@ this codebase**. The migration converts the remaining TS application/browser-man
 
 **Chromium version pinning:** `CHROMIUM_VERSION`/`BASE_COMMIT` live in the private patch clone
 (`browser/chromium/`); `bos_build` prints `Chromium patch root:` / `Chromium version:` in its plan.
+The only public version signal is `tools/build/bos_build/config/BROWSEROS_RELEASE_MIN_CHROMIUM_VERSION`
+= **`158.0.8127.18`** (release-minimum Chromium major 158).
 ungoogled-chromium patches are listed as part of BrowserOS's patch value proposition
 (`tools/build/README.md`).
+
+**Verified engine API extension (Stage 2 discovery):** the patched engine's combined CDP protocol
+(`agent/crates/browseros-cdp/protocol/protocol.json`, byte-preserved snapshot of the native build's
+protocol, SHA-256-pinned in `protocol.sha256`) carries **custom domains beyond stock CDP**:
+
+- `Browser`: full browser-management verbs — `getProfiles`/`loadProfile` (`BrowserProfileID`),
+  `getWindows`/`getActiveWindow`/`createWindow`/`closeWindow`/`activateWindow`/`setWindowVisibility`,
+  `getTabs`/`getActiveTab`/`getTabInfo`/`createTab`/`closeTab`/`activateTab`/`moveTab`/
+  `duplicateTab`/`pinTab`/`unpinTab`/`showTab`, `getTabGroups`/`createTabGroup`/`updateTabGroup`/
+  `closeTabGroup`/`addTabsToGroup`/`removeTabsFromGroup`/`moveTabGroup`, `executeBrowserCommand`,
+  plus stock window-bounds and download commands.
+- `Bookmarks` (custom): `getBookmarks`, `searchBookmarks`, `createBookmark`, `updateBookmark`,
+  `moveBookmark`, `removeBookmark`.
+- `History` (custom): `search`, `getRecent`, `deleteUrl`, `deleteRange`.
+- `Passwords` and `WebMCP` domains also present.
+
+`protocol/surface.json` is a selection layer that keeps build.rs codegen cost small (a missing
+selected API fails generation loudly). This means tab/window/profile/bookmark/history control
+*already has an engine-side API* in BrowserOS's fork — SOL's Rust layer speaks this dialect.
 
 ### 3.2 Application platform — TypeScript (`agent/apps/`, `agent/packages/`)
 
@@ -101,7 +122,7 @@ ungoogled-chromium patches are listed as part of BrowserOS's patch value proposi
 | `agent/apps/app` | The flagship extension (MV3, WXT+React): `entrypoints/sidepanel/` chat UI, `entrypoints/app/` settings/AI providers/agents/MCP/usage, `entrypoints/newtab/` browser new tab, `entrypoints/onboarding/`, `entrypoints/background/` background jobs & listeners, `*.content*` page integrations | WXT, React, TanStack Query, Radix/shadcn, Tailwind, GraphQL codegen, Sentry, PostHog, better-auth | **UI survives as SOL UI (rewritten to SOL design); background/browser-facing logic migrates to Rust.** |
 | `agent/apps/app-onboard`, `agent/apps/claw-onboard` | First-run onboarding apps | TS/React | Rebuild as SOL onboarding UI (Phase 5/6). |
 | `agent/apps/claw-app` | "Cockpit": watch agent sessions, replay, manage connections (WXT+React, TanStack Table, xyflow, Rive) | TS/React | Pattern reference for future AI surface; not needed for SOL v1. |
-| `agent/apps/server` | Bun/Hono HTTP app: `/health /status /chat /mcp /klavis /agents …`, **AI SDK agent loop**, MCP tool registry, **browser facade over CDP** (`src/browser/`), DB (drizzle), identity/metrics/OAuth | Bun, Hono, drizzle, AI SDK | **Browser facade + lifecycle logic migrate to Rust** (agent loop is AI — deferred per directive E). |
+| `agent/apps/server` | Bun/Hono HTTP app: `/health /status /chat /mcp /klavis /agents …`, **AI SDK agent loop**, MCP tool registry, DB (drizzle), identity/metrics/OAuth. Its `BrowserSession`/`PageManager` facade comes from `@browseros/browser-core`, consumed in `src/api/services/mcp/` (`browser-mcp-module.ts`, `browser-tool-dispatch.ts`, `conversation-tab-groups.ts`) | Bun, Hono, drizzle, AI SDK | **Browser facade + lifecycle logic migrate to Rust** (agent loop is AI — deferred per directive E). ⚠️ `apps/server/CLAUDE.md`'s project shape lists a `src/browser/` folder that **no longer exists** — the facade moved to `packages/browser-core` (verified Stage 2). |
 | `agent/apps/claw-server` | Rust backend (see 3.3) | Rust | Starting point for `sol-ipc`/`sol-app`. |
 | `agent/packages/browser-core` | TS browser abstraction: `backends/cdp.ts`, `core/connection.ts`, `core/navigation.ts`, `core/pages.ts`, `core/windows.ts`, `core/session.ts`, `core/input/*`, `core/observer/*`, `core/snapshot/*`, `core/screenshot*.ts`, `tab-groups.ts`, `browser.ts` | TS | **This is the browser-management layer in TS today → primary Rust migration target** (its module boundaries map 1:1 onto our crate layout). |
 | `agent/packages/cdp-protocol` | Generated typed CDP domain APIs (`src/generated/domain-apis/*.ts`: page, target, browser, downloads…) | generated TS | Equivalent becomes Rust codegen in `sol-engine-bridge` (from the same CDP protocol JSON). |
@@ -119,7 +140,7 @@ with cargo and bundled into the app (`bos_build/products/server_binaries.py`: `s
 
 | Crate | Role | Key deps (workspace-pinned) |
 |---|---|---|
-| `browseros-cdp` | Typed CDP client: WebSocket transport (`tokio-tungstenite`), `RawReply` handling (`serde_json::raw_value`), target correlation; **build.rs generates bindings** | tokio, tokio-tungstenite 0.29, reqwest 0.12 (rustls) |
+| `browseros-cdp` | Typed CDP client: WebSocket transport (`tokio-tungstenite`), `RawReply` handling (`serde_json::raw_value`), target correlation; **build.rs generates bindings from a vendored, SHA-256-pinned `protocol/protocol.json`** snapshot of the native build's combined protocol (`sync-protocol.sh` refreshes it), with `surface.json` selecting the compiled API subset | tokio, tokio-tungstenite 0.29, reqwest 0.12 (rustls) |
 | `browseros-core` | Primitives shared across drivers: `TabId`, `FrameId`, `TargetId`, viewport `Size`, session types | tokio, serde, uuid, url |
 | `browseros-mcp` | MCP server (`rmcp`) exposing browser tools over `browseros-cdp`; snapshots, screenshots (`imagesize`), script eval (`rquickjs`) | rmcp, schemars, rquickjs 0.12 |
 | `browseros-decide` | Decision/eval helpers for agent runs | tokio, serde |
@@ -150,12 +171,12 @@ and the Rust servers.
 | Function | Today (BrowserOS) | Evidence | SOL target |
 |---|---|---|---|
 | **Browser lifecycle** | C++ browser process (Chromium) launched by OS/Sparkle flow; server lifecycle in `apps/server/src/main.ts` (`Application`, CDP connect, shutdown) and `claw-server` main; dev launcher (`agent/scripts`, Go supervisor) | `apps/server/CLAUDE.md` | Rust `sol-app` supervisor owns spawn/health/restart/shutdown of the engine |
-| **Tab management** | Chromium `TabStripModel` (C++), mirrored by TS `packages/browser-core` (`pages.ts`, `windows.ts`, `tab-groups.ts`) and extension `chrome.tabs` usage; tab groups in `tab-groups.ts` | `packages/browser-core/src/` | Rust `sol-tabs` is source of truth (model, groups, pinning, sessions); C++ strip becomes a view |
+| **Tab management** | Chromium `TabStripModel` (C++), exposed via the custom CDP `Browser` tab verbs (`getTabs`, `createTab`, `moveTab`, `pinTab`, tab-group CRUD); mirrored by TS `packages/browser-core` (`pages.ts` `PageInfo`/`PageManager`, `windows.ts`, `tab-groups.ts` `TabGroup`) and extension `chrome.tabs` usage | `packages/browser-core/src/`, `protocol/protocol.json` | Rust `sol-tabs` is source of truth (model, groups, pinning, sessions); C++ strip becomes a view |
 | **Navigation coordination** | TS `core/navigation.ts`, `core/pages.ts`; CDP `Page.navigate`/`Target` via `browseros-cdp`; omnibox in C++ chrome | `packages/browser-core/src/core/` | Rust `sol-tabs`/`sol-nav` + engine bridge |
 | **Profiles** | Chromium `ProfileManager` (C++); profile dir customization in patch step (`steps/patches/product_user_data_dir_test.py`); Chrome import advertised in README | `tools/build/bos_build/steps/patches/` | Rust `sol-profiles` orchestrates; engine keeps per-profile stores |
-| **Bookmarks** | Chromium bookmark model (C++/JSON), CDP `bookmarks` domain exists in `cdp-protocol`; import from Chrome | `packages/cdp-protocol/src/generated/domain-apis/bookmarks.ts` | Rust `sol-bookmarks` (SQLite) owns the store + import |
-| **History** | Chromium History service (SQLite) + extension reads (top sites/history for suggestions) | README "import your logins, bookmarks and extensions" | Rust `sol-history` (SQLite FTS) + one-time import |
-| **Downloads** | Chromium download stack (C++), surfaced via CDP (`Browser.setDownloadBehavior`, `Page.downloadProgress` in `cdp-protocol`) | `domain-apis/browser.ts`, `page.ts` | Rust `sol-downloads` coordinator over engine events |
+| **Bookmarks** | Engine store (C++/JSON) **plus a custom CDP `Bookmarks` domain** (`getBookmarks`, `searchBookmarks`, `createBookmark`, `updateBookmark`, `moveBookmark`, `removeBookmark`) exposed by the patched engine; import from Chrome | `browseros-cdp/protocol/protocol.json` (`Bookmarks` domain) | Rust `sol-bookmarks` (SQLite) owns the store + import; engine domain used for migration/compat |
+| **History** | Engine History service (SQLite) **plus a custom CDP `History` domain** (`search`, `getRecent`, `deleteUrl`, `deleteRange`); extension reads top sites/history for suggestions | `protocol/protocol.json` (`History` domain) | Rust `sol-history` (SQLite FTS) + one-time import via the engine domain |
+| **Downloads** | Chromium download stack (C++) + `Browser.setDownloadBehavior`/`cancelDownload` + `Page` download events; custom `Browser` domain adds tab/window verbs used by download UI | `protocol/protocol.json` (`Browser`, `Page`) | Rust `sol-downloads` coordinator over engine events |
 | **Settings** | Chromium `Preferences` (JSON) + extension settings (`@wxt-dev/storage`, `config.dev.json`) + GraphQL-hosted account settings | `apps/app/entrypoints/app/` | Rust `sol-settings` (typed, versioned) with engine-pref sync |
 | **App state / sessions** | `core/session.ts`, extension storage, claw SQLite (sea-orm migrations) | `packages/browser-core/src/core/session.ts` | Rust `sol-state` (session restore, crash recovery) |
 | **Windows integration** | `steps/sign/windows.py` (authenticode, WinSparkle), `steps/package/windows.py` (installer), `steps/setup/windows_sdk.py`, `claw-server-windows.yml` | `tools/build/bos_build/steps/` | Rust `sol-win` (windows-rs): single-instance, taskbar, toasts, jump lists, DPI, dark titlebar |
@@ -203,23 +224,30 @@ bookmarks/history/settings/session state into Rust-owned SQLite** with one-time 
    `base + store` model that BrowserOS proves out.
 2. **A genuine Rust application layer is already half-built here.** `browseros-cdp` /
    `browseros-core` / `claw-server` / `neo-sdk` demonstrate the exact target patterns: CDP client
-   with codegen, axum local API, sea-orm persistence, single-crate-per-domain. SOL extends this to
-   cover tabs, navigation, profiles, bookmarks, history, downloads, settings, sessions — which
-   today are TS (`packages/browser-core`) or C++ (Chromium).
+   with vendored-protocol codegen, axum local API, sea-orm persistence, single-crate-per-domain.
+   SOL extends this to cover tabs, navigation, profiles, bookmarks, history, downloads, settings,
+   sessions — which today are TS (`packages/browser-core`) or C++ (Chromium).
 3. **The TS module map is the migration map.** `packages/browser-core`'s files (`navigation.ts`,
    `pages.ts`, `windows.ts`, `session.ts`, `tab-groups.ts`, `backends/cdp.ts`) translate almost
-   line-for-line into SOL crates — same seams, Rust ownership.
-4. **The UI precedent matches Comet's own architecture.** Comet (per public analysis) = Chromium
+   line-for-line into SOL crates — same seams, Rust ownership. Verified model shapes: `PageInfo`
+   (pageId, targetId, tabId, url, title, isActive, isLoading, loadProgress, isPinned, windowId?,
+   index?, groupId?), `TabGroup` (groupId, windowId, title, color, collapsed, tabIds).
+4. **The engine already speaks a browser-management CDP dialect (verified Stage 2).** The patched
+   Chromium exposes custom `Browser` tab/window/profile verbs plus `Bookmarks` and `History`
+   domains — so the Rust application layer can drive real engine state over one verified wire
+   contract instead of inventing a parallel protocol. SOL's `sol-chromium` crate adopts this
+   approach (vendored protocol snapshot + codegen + selection layer).
+5. **The UI precedent matches Comet's own architecture.** Comet (per public analysis) = Chromium
    base + web UI (SPA new tab + "Sidecar" pane) + bundled extensions doing orchestration + native
    chrome restyle. SOL = Chromium base + original WebUI surfaces + **Rust orchestration** +
    Comet-inspired restyle. We replace "orchestration in extensions" with "orchestration in Rust"
    — that is precisely the directive's "migrate the application layer to Rust".
-5. **Packaging/signing/updates are solved problems in-repo.** `bos_build` covers Windows SDK
-   setup, Authenticode signing, WinSparkle feeds, MSI/installer packaging; `updates/` shows the
-   feed layout. SOL ports these with rebranding (`products/sol/`).
-6. **License is the hardest constraint.** AGPL propagates to the whole SOL distribution. This is
+6. **Packaging/signing/updates are solved problems in-repo.** `bos_build` covers Windows SDK
+   setup, Authenticode signing (esigner), WinSparkle feeds, MSI/installer packaging; `updates/`
+   shows the feed layout. SOL ports these with rebranding (`products/sol/`).
+7. **License is the hardest constraint.** AGPL propagates to the whole SOL distribution. This is
    compatible with a commercial product (dual-licensing/SaaS later) but source must ship.
-7. **No AI in v1 (directive E).** The BrowserOS AI pieces (agent loop, MCP tools, providers,
+8. **No AI in v1 (directive E).** The BrowserOS AI pieces (agent loop, MCP tools, providers,
    cockpit) are deliberately *out* of scope; the architecture keeps clean slots for them
    (`sol-ai` crate slot, sidecar pane, protocol namespaces) so Phase-later AI needs no redesign.
 

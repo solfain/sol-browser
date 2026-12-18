@@ -4,6 +4,12 @@
 Companion to [`docs/phase-1/BROWSEROS_AUDIT.md`](../phase-1/BROWSEROS_AUDIT.md) and
 [`docs/phase-2/COMET_UI_REFERENCE.md`](COMET_UI_REFERENCE.md).
 
+> **Stage 2 refinement:** module names and boundaries were finalized (and the audit re-verified
+> against source) in [`../architecture/RUST_WORKSPACE_DESIGN.md`](../architecture/RUST_WORKSPACE_DESIGN.md)
+> and [`../architecture/CHROMIUM_INTEGRATION.md`](../architecture/CHROMIUM_INTEGRATION.md);
+> where the two differ, the Stage 2 documents govern (`sol-engine-bridge` → `sol-chromium`,
+> windows module split into `sol-window` + `sol-win`).
+
 ---
 
 ## 1. Goals and constraints (from the directive)

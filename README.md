@@ -18,14 +18,19 @@ SOL is an original desktop browser for Windows (later macOS/Linux):
 
 ## Status
 
-Early architecture phase. Completed:
+Completed:
 
 - **Phase 1 — BrowserOS repository audit** → [`docs/phase-1/BROWSEROS_AUDIT.md`](docs/phase-1/BROWSEROS_AUDIT.md)
+  (source-verified: [`AUDIT_VERIFICATION.md`](docs/phase-1/AUDIT_VERIFICATION.md))
 - **Phase 2 — Rust migration architecture** → [`docs/phase-2/RUST_MIGRATION_ARCHITECTURE.md`](docs/phase-2/RUST_MIGRATION_ARCHITECTURE.md)
 - **Comet UI reference & SOL design language** → [`docs/phase-2/COMET_UI_REFERENCE.md`](docs/phase-2/COMET_UI_REFERENCE.md)
+- **Stage 2 — Rust workspace design** → [`docs/architecture/RUST_WORKSPACE_DESIGN.md`](docs/architecture/RUST_WORKSPACE_DESIGN.md)
+  and **Chromium integration plan** → [`docs/architecture/CHROMIUM_INTEGRATION.md`](docs/architecture/CHROMIUM_INTEGRATION.md)
+- **M1 — Rust application foundation**: `crates/` workspace (14 crates: domain models +
+  engine channel + IPC server + `sol` entry point), CI-verified on Linux + Windows.
 
-Next: Phase 3 (Rust application foundation, milestone M1), per the roadmap inside the
-architecture document.
+Next: M2 (Chromium integration — engine build, CDP codegen, live tests), per the roadmap in
+the architecture documents.
 
 ## Repository layout (target)
 
