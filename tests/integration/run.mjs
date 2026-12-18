@@ -123,8 +123,26 @@ class Cdp {
 }
 
 async function viewerOpen(url) {
-  const list = await (await fetch(`http://127.0.0.1:${VIEWER_PORT}/json/list`)).json();
-  const page = list.find((t) => t.type === "page");
+  let list = await (await fetch(`http://127.0.0.1:${VIEWER_PORT}/json/list`)).json();
+  let page = list.find((t) => t.type === "page");
+  if (!page) {
+    // No page target yet — create one (PUT on modern Chrome, GET on old).
+    try {
+      const r = await fetch(`http://127.0.0.1:${VIEWER_PORT}/json/new?about:blank`, { method: "PUT" });
+      page = await r.json();
+    } catch {}
+    if (!page || !page.webSocketDebuggerUrl) {
+      try {
+        const r = await fetch(`http://127.0.0.1:${VIEWER_PORT}/json/new?about:blank`);
+        page = await r.json();
+      } catch {}
+    }
+    list = await (await fetch(`http://127.0.0.1:${VIEWER_PORT}/json/list`)).json();
+    page = list.find((t) => t.type === "page") || page;
+  }
+  if (!page || !page.webSocketDebuggerUrl) {
+    throw new Error(`no viewer page target (targets: ${JSON.stringify(list.map((t) => t.type + ":" + t.url))})`);
+  }
   const cdp = await Cdp.connect(page.webSocketDebuggerUrl);
   await cdp.send("Page.enable");
   await cdp.send("Emulation.setDeviceMetricsOverride", {
@@ -191,6 +209,7 @@ async function main() {
     "--no-sandbox", "--disable-gpu",
     `--remote-debugging-port=${VIEWER_PORT}`,
     `--user-data-dir=${path.join(profileRoot, "viewer-profile")}`,
+    "about:blank",
   ], { stdio: ["ignore", "pipe", "pipe"] });
   let viewerErr = "";
   viewer.stdout.on("data", (d) => { viewerErr += d.toString(); });
