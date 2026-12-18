@@ -182,13 +182,24 @@ impl CdpClient {
     // ------------------------------------------------------------------
 
     /// Navigates a session to `url`.
+    ///
+    /// Standard CDP reports navigation failures in `errorText` with an RPC
+    /// success; this helper turns those into errors so callers never mistake
+    /// a failed load for a successful one.
     pub async fn navigate(&self, session: &PageSession, url: &str) -> Result<Value, SolError> {
-        self.call(
-            "Page.navigate",
-            json!({ "url": url }),
-            Some(&session.session_id),
-        )
-        .await
+        let result = self
+            .call(
+                "Page.navigate",
+                json!({ "url": url }),
+                Some(&session.session_id),
+            )
+            .await?;
+        if let Some(text) = result.get("errorText").and_then(Value::as_str) {
+            if !text.is_empty() {
+                return Err(SolError::Engine(format!("navigate to {url} failed: {text}")));
+            }
+        }
+        Ok(result)
     }
 
     /// The session's navigation history (`Page.getNavigationHistory`).
