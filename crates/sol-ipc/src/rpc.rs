@@ -395,7 +395,11 @@ pub async fn run_method(app: &Arc<AppState>, method: &str, params: &Value) -> Rp
             Ok(json!({ "id": id }))
         }
         "bookmarks.remove" => {
-            let id = param_u32(params, "id").map(BookmarkId::new)?;
+            let id = params
+                .get("id")
+                .and_then(Value::as_u64)
+                .map(BookmarkId::new)
+                .ok_or_else(|| RpcError::invalid_params("missing or invalid 'id'"))?;
             let mut store = app.bookmarks.lock().unwrap_or_else(|p| p.into_inner());
             store.remove(id).map_err(to_rpc_error)?;
             Ok(json!({ "removed": true }))
