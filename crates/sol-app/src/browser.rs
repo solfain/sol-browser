@@ -333,28 +333,28 @@ impl BrowserService {
             .get(tab_id)
             .map(|t| t.is_loading)
             .unwrap_or(false);
-        // Reconcile against the live document: a missed load event must not
-        // leave the tab marked as loading forever.
-        if is_loading {
-            if let Ok(result) = self
-                .client
-                .call(
-                    "Runtime.evaluate",
-                    json!({ "expression": "document.readyState", "returnByValue": true }),
-                    Some(&session.session_id),
-                )
-                .await
-            {
-                let ready = result
-                    .get("result")
-                    .and_then(|r| r.get("value"))
-                    .and_then(Value::as_str)
-                    .unwrap_or("");
-                if ready == "complete" {
-                    is_loading = false;
-                    self.mark_idle(tab_id);
-                }
-            }
+        // Live document state: reported to the UI and used to reconcile a
+        // missed load event (a stale loading flag must not stick forever).
+        let mut ready_state = String::new();
+        if let Ok(result) = self
+            .client
+            .call(
+                "Runtime.evaluate",
+                json!({ "expression": "document.readyState", "returnByValue": true }),
+                Some(&session.session_id),
+            )
+            .await
+        {
+            ready_state = result
+                .get("result")
+                .and_then(|r| r.get("value"))
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string();
+        }
+        if is_loading && ready_state == "complete" {
+            is_loading = false;
+            self.mark_idle(tab_id);
         }
         Ok(NavStateDto {
             url: entries
@@ -366,6 +366,7 @@ impl BrowserService {
             is_loading,
             can_go_back: current > 0,
             can_go_forward: current + 1 < entries.len(),
+            ready_state,
         })
     }
 

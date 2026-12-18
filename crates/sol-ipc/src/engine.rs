@@ -18,6 +18,9 @@ pub struct NavStateDto {
     pub is_loading: bool,
     pub can_go_back: bool,
     pub can_go_forward: bool,
+    /// Live `document.readyState` of the engine page.
+    #[serde(default)]
+    pub ready_state: String,
 }
 
 /// Input events forwarded from the shell UI to the page.

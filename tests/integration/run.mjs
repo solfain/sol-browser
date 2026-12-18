@@ -232,6 +232,21 @@ async function main() {
     }
     ok("viewer chrome ready");
 
+    // Network probe through the same chrome binary, outside sol: distinguishes
+    // "runner chrome cannot reach the web" from "sol page pipeline broken".
+    try {
+      const probe = await viewerOpen("https://example.com/");
+      const { result } = await probe.send("Runtime.evaluate", {
+        expression: "document.title + ' | ' + document.readyState",
+        returnByValue: true,
+      });
+      console.log(`::notice title=net-probe::viewer direct navigation sees: ${result.value}`);
+      await viewerShot(probe, "00-net-probe.png");
+      probe.close();
+    } catch (err) {
+      console.log(`::error title=net-probe::viewer direct navigation failed: ${err.message}`);
+    }
+
     const status = await rpc("app.status");
     await waitFor(async () => {
       const s = await rpc("app.status");
