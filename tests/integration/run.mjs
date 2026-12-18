@@ -184,19 +184,34 @@ async function main() {
   sol.stderr.on("data", (d) => process.stderr.write(`[sol] ${d}`));
   const solExited = new Promise((resolve) => sol.on("exit", (code) => resolve(code)));
 
+  // Note: no --headless flag — chrome-headless-shell is headless by nature and
+  // rejects the modern --headless switch. Regular Chrome accepts --headless=new.
   const viewer = spawn(VIEWER_BIN, [
-    "--headless=new", "--no-sandbox", "--disable-gpu", "--hide-scrollbars",
+    "--no-sandbox", "--disable-gpu", "--hide-scrollbars",
     `--remote-debugging-port=${VIEWER_PORT}`, "--remote-allow-origins=*",
     "--user-data-dir", path.join(profileRoot, "viewer-profile"),
     "about:blank",
-  ], { stdio: ["ignore", "ignore", "pipe"] });
-  viewer.stderr.on("data", () => {});
+  ], { stdio: ["ignore", "pipe", "pipe"] });
+  let viewerErr = "";
+  viewer.stdout.on("data", (d) => { viewerErr += d.toString(); });
+  viewer.stderr.on("data", (d) => { viewerErr += d.toString(); });
 
   try {
     await waitFor(async () => {
       const res = await fetch(`${BASE}/health`);
       return res.ok;
     }, "sol /health", 30000);
+
+    try {
+      await waitFor(async () => {
+        const res = await fetch(`http://127.0.0.1:${VIEWER_PORT}/json/version`);
+        return res.ok;
+      }, "viewer chrome CDP", 20000);
+    } catch (err) {
+      console.log(`::error title=viewer::viewer chrome did not start — stderr tail: ${viewerErr.slice(-600)}`);
+      throw err;
+    }
+    ok("viewer chrome ready");
 
     const status = await rpc("app.status");
     await waitFor(async () => {
