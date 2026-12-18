@@ -342,7 +342,7 @@ impl BrowserService {
                 buttons,
                 click_count,
             } => {
-                let session = self.session_for(tab_id)?.clone();
+                let session = self.session_for(TabId::new(tab_id))?.clone();
                 self.client
                     .dispatch_mouse(&session, &event_type, x, y, &button, buttons, click_count)
                     .await
@@ -354,7 +354,7 @@ impl BrowserService {
                 delta_x,
                 delta_y,
             } => {
-                let session = self.session_for(tab_id)?.clone();
+                let session = self.session_for(TabId::new(tab_id))?.clone();
                 self.client
                     .dispatch_wheel(&session, x, y, delta_x, delta_y)
                     .await
@@ -366,7 +366,7 @@ impl BrowserService {
                 code,
                 text,
             } => {
-                let session = self.session_for(tab_id)?.clone();
+                let session = self.session_for(TabId::new(tab_id))?.clone();
                 self.client
                     .dispatch_key(&session, &event_type, &key, &code, &text)
                     .await
