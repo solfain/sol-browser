@@ -1,0 +1,31 @@
+[package]
+name = "sol-app"
+description = "SOL Browser application layer: lifecycle owner and entry point"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "sol"
+path = "src/main.rs"
+
+[dependencies]
+sol-core.workspace = true
+sol-ipc.workspace = true
+sol-chromium.workspace = true
+sol-win.workspace = true
+sol-state.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+axum.workspace = true
+clap.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+anyhow.workspace = true
+chrono.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true

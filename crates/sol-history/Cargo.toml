@@ -1,0 +1,15 @@
+[package]
+name = "sol-history"
+description = "SOL browsing history: visit store, search and eviction"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+sol-core.workspace = true
+serde.workspace = true
+
+[lints]
+workspace = true

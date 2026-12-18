@@ -1,0 +1,72 @@
+# SOL Browser — Rust application layer workspace.
+# Layering rules (see docs/architecture/RUST_WORKSPACE_DESIGN.md):
+#   layer 0: sol-core (shared vocabulary)
+#   layer 1: domain crates (pure models, no I/O) — depend only on sol-core
+#   edge:    sol-chromium, sol-win, sol-ipc, sol-app
+[workspace]
+resolver = "2"
+members = [
+    "sol-core",
+    "sol-tabs",
+    "sol-window",
+    "sol-nav",
+    "sol-state",
+    "sol-profiles",
+    "sol-bookmarks",
+    "sol-history",
+    "sol-downloads",
+    "sol-settings",
+    "sol-chromium",
+    "sol-win",
+    "sol-ipc",
+    "sol-app",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+license = "AGPL-3.0-or-later"
+repository = "https://github.com/solfain/sol-browser"
+
+[workspace.dependencies]
+sol-core = { path = "sol-core" }
+sol-tabs = { path = "sol-tabs" }
+sol-window = { path = "sol-window" }
+sol-nav = { path = "sol-nav" }
+sol-state = { path = "sol-state" }
+sol-profiles = { path = "sol-profiles" }
+sol-bookmarks = { path = "sol-bookmarks" }
+sol-history = { path = "sol-history" }
+sol-downloads = { path = "sol-downloads" }
+sol-settings = { path = "sol-settings" }
+sol-chromium = { path = "sol-chromium" }
+sol-win = { path = "sol-win" }
+sol-ipc = { path = "sol-ipc" }
+
+# Dependency versions follow the audited BrowserOS workspace (agent/Cargo.toml),
+# a known-building set; see docs/phase-1/AUDIT_VERIFICATION.md.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+anyhow = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "signal", "sync", "time"] }
+axum = { version = "0.8", features = ["ws"] }
+tower = "0.5"
+http = "1"
+# Reserved for the M2 real WebSocket CDP transport (pinned now, used later).
+tokio-tungstenite = { version = "0.29", features = ["rustls-tls-webpki-roots"] }
+futures-util = "0.3"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+clap = { version = "4.5", features = ["derive"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "serde"] }
+url = "2"
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"

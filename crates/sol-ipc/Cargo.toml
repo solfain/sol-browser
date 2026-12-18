@@ -1,0 +1,29 @@
+[package]
+name = "sol-ipc"
+description = "SOL local API: JSON-RPC/WS service over the application stores"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+sol-core.workspace = true
+sol-tabs.workspace = true
+sol-window.workspace = true
+sol-nav.workspace = true
+sol-state.workspace = true
+sol-profiles.workspace = true
+sol-bookmarks.workspace = true
+sol-history.workspace = true
+sol-downloads.workspace = true
+sol-settings.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+axum.workspace = true
+tokio.workspace = true
+chrono.workspace = true
+
+[lints]
+workspace = true

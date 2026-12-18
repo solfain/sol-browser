@@ -1,0 +1,40 @@
+name: Rust
+
+# Compile + test gate for the SOL application layer. This sandbox has no Rust
+# toolchain, so CI is the authoritative build verifier. The workspace lints
+# (`unsafe_code = "deny"`, clippy `unwrap_used`/`expect_used` = "deny") are
+# enforced by the clippy step; style-level clippy lints stay warnings until a
+# formatting pass is possible.
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    name: check (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: crates
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates
+      - name: Build
+        run: cargo build --workspace
+      - name: Test
+        run: cargo test --workspace
+      - name: Clippy (deny lints enforced)
+        run: cargo clippy --workspace --all-targets
