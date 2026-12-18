@@ -190,8 +190,10 @@ impl BrowserService {
     }
 
     async fn create_tab(&mut self, url: &str, activate: bool) -> Result<TabId, SolError> {
-        let engine_url = if url.is_empty() { "about:blank" } else { url };
-        let target_id = self.client.create_page(engine_url).await?;
+        // Create the target as about:blank first: enabling the page domains
+        // before navigation guarantees load events are observed (navigating at
+        // createTarget time races Page.enable and can miss loadEventFired).
+        let target_id = self.client.create_page("about:blank").await?;
         let session = self.client.attach(&target_id).await?;
         self.client.enable_page(&session).await?;
         self.client
@@ -208,6 +210,19 @@ impl BrowserService {
         if activate {
             let session = session.clone();
             let _ = self.client.activate_target(&session.target_id).await;
+        }
+        if !url.is_empty() {
+            self.client.navigate(&session, url).await?;
+            self.mark_loading(tab_id);
+            let _ = mutex_lock(&self.app.tabs).update(
+                tab_id,
+                TabChanges {
+                    url: Some(url.to_string()),
+                    is_loading: Some(true),
+                    load_progress: Some(0.1),
+                    ..Default::default()
+                },
+            );
         }
         self.publish_state();
         Ok(tab_id)
