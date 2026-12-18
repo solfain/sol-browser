@@ -329,10 +329,33 @@ impl BrowserService {
             .get("currentIndex")
             .and_then(Value::as_u64)
             .unwrap_or(0) as usize;
-        let is_loading = mutex_lock(&self.app.tabs)
+        let mut is_loading = mutex_lock(&self.app.tabs)
             .get(tab_id)
             .map(|t| t.is_loading)
             .unwrap_or(false);
+        // Reconcile against the live document: a missed load event must not
+        // leave the tab marked as loading forever.
+        if is_loading {
+            if let Ok(result) = self
+                .client
+                .call(
+                    "Runtime.evaluate",
+                    json!({ "expression": "document.readyState", "returnByValue": true }),
+                    Some(&session.session_id),
+                )
+                .await
+            {
+                let ready = result
+                    .get("result")
+                    .and_then(|r| r.get("value"))
+                    .and_then(Value::as_str)
+                    .unwrap_or("");
+                if ready == "complete" {
+                    is_loading = false;
+                    self.mark_idle(tab_id);
+                }
+            }
+        }
         Ok(NavStateDto {
             url: entries
                 .get(current)
