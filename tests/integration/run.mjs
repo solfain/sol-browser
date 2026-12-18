@@ -190,7 +190,7 @@ async function main() {
   const viewer = spawn(VIEWER_BIN, [
     "--no-sandbox", "--disable-gpu",
     `--remote-debugging-port=${VIEWER_PORT}`,
-    "--user-data-dir", path.join(profileRoot, "viewer-profile"),
+    `--user-data-dir=${path.join(profileRoot, "viewer-profile")}`,
   ], { stdio: ["ignore", "pipe", "pipe"] });
   let viewerErr = "";
   viewer.stdout.on("data", (d) => { viewerErr += d.toString(); });
