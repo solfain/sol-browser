@@ -103,8 +103,8 @@ jobs:
           node-version: 22
       - name: Install Rust (stable) + musl
         run: |
-          sudo apt-get update
-          sudo apt-get install -y musl-tools
+          sudo apt-get update && sudo apt-get install -y musl-tools || { echo "::error title=step::apt musl-tools failed"; exit 1; }
+          echo "::notice title=step::musl-tools installed"
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-unknown-linux-musl
@@ -130,24 +130,33 @@ jobs:
             end
           ' build.json | head -30
           cat build.err | tail -20
+          if [ "$code" -ne 0 ]; then echo "::error title=step::musl build failed ($code)"; fi
+          echo "::notice title=step::musl build ok"
           exit $code
 
       - name: Install Chrome for Testing (headless shell)
         run: |
-          npx @puppeteer/browsers install chrome-headless-shell@stable --path "$HOME/browsers"
+          npx @puppeteer/browsers install chrome-headless-shell@stable --path "$HOME/browsers" || { echo "::error title=step::chrome install failed"; exit 1; }
           CHROME=$(find "$HOME/browsers" -name chrome-headless-shell -type f | head -1)
+          if [ -z "$CHROME" ]; then echo "::error title=step::chrome-headless-shell binary not found"; exit 1; fi
           echo "CHROME=$CHROME" >> "$GITHUB_ENV"
-          "$CHROME" --version
+          "$CHROME" --version || { echo "::error title=step::chrome --version failed"; exit 1; }
+          echo "::notice title=step::chrome ready at $CHROME"
 
       - name: Integration tests (real websites + shell screenshots)
         run: |
           mkdir -p tests/bin
-          cp crates/target/x86_64-unknown-linux-musl/release/sol tests/bin/sol-linux-x64
+          cp crates/target/x86_64-unknown-linux-musl/release/sol tests/bin/sol-linux-x64 || { echo "::error title=step::sol binary missing"; exit 1; }
           chmod +x tests/bin/sol-linux-x64
+          node --check tests/integration/run.mjs || { echo "::error title=step::run.mjs syntax error"; exit 1; }
+          echo "::notice title=step::starting integration run.mjs"
           SOL_BIN="$PWD/tests/bin/sol-linux-x64" \
           ENGINE_BIN="$CHROME" \
           OUT_DIR="$PWD/docs/screenshots" \
             node tests/integration/run.mjs
+          code=$?
+          if [ "$code" -ne 0 ]; then echo "::error title=step::run.mjs exited $code"; fi
+          exit $code
 
       - name: Publish artifacts (binary + screenshots)
         run: |
@@ -162,3 +171,4 @@ jobs:
           else
             echo "no artifact changes to publish"
           fi
+          echo "::notice title=step::publish complete"
