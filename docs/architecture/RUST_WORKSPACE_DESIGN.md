@@ -242,6 +242,10 @@ crates.io route — see verification log).
 - [x] All 14 crates compiling with real model logic + unit tests (domain layer) and working
       edge skeletons (IPC server with live `/health` + `/rpc` dispatch; engine supervisor model;
       CLI entry point).
-- [x] CI workflow `rust.yml` (fmt/clippy/test on ubuntu + windows) green.
+- [x] CI workflow `rust.yml` (build/test/clippy with deny lints on ubuntu + windows) green —
+      verified 2026-12-18 on run `50388478407` (both `check (ubuntu-latest)` and
+      `check (windows-latest)` passing). This sandbox has no Rust toolchain and cannot reach
+      crates.io, so CI is the authoritative build verifier; the workflow surfaces cargo
+      diagnostics as check-run annotations to close the fix loop.
 - [ ] M2 (next): vendored protocol codegen in `sol-chromium`, real WS transport against a built
       engine, `sea-orm` persistence, `windows` FFI layer.
