@@ -26,10 +26,10 @@
  */
 "use strict";
 
-const { spawn, execFileSync } = require("node:child_process");
-const fs = require("node:fs");
-const path = require("node:path");
-const os = require("node:os");
+import { spawn, execFileSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import os from "node:os";
 
 const SOL_BIN = process.env.SOL_BIN || "target/release/sol";
 const ENGINE_BIN = process.env.ENGINE_BIN || "chromium";
