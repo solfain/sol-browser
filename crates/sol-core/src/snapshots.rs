@@ -36,7 +36,7 @@ pub struct TabSnapshot {
 }
 
 /// Window state (`WindowInfo` plus placement).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WindowSnapshot {
     pub window_id: WindowId,
     pub bounds: Bounds,
