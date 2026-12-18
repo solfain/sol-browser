@@ -46,10 +46,12 @@ const results = [];
 function ok(name, detail = "") {
   results.push({ name, pass: true, detail });
   console.log(`PASS  ${name}${detail ? ` — ${detail}` : ""}`);
+  console.log(`::notice title=integration::PASS ${name}${detail ? ` — ${detail}` : ""}`);
 }
 function fail(name, detail) {
   results.push({ name, pass: false, detail });
   console.error(`FAIL  ${name} — ${detail}`);
+  console.log(`::error title=integration::FAIL ${name} — ${detail}`);
 }
 function assert(cond, name, detail) {
   if (cond) ok(name, detail);
@@ -166,6 +168,7 @@ async function main() {
   fs.mkdirSync(OUT_DIR, { recursive: true });
   const profileRoot = fs.mkdtempSync(path.join(os.tmpdir(), "sol-it-"));
   console.log(`sol: ${SOL_BIN}\nengine: ${ENGINE_BIN}\nprofile: ${profileRoot}`);
+  console.log(`::notice title=integration::starting — sol=${SOL_BIN} engine=${ENGINE_BIN}`);
 
   const sol = spawn(SOL_BIN, [
     "--profile-root", profileRoot,
@@ -349,5 +352,11 @@ async function main() {
 
 main().catch((err) => {
   console.error("integration run crashed:", err);
+  console.log(`::error title=integration-crash::${err && err.stack ? err.stack : err}`);
   process.exit(1);
 });
+
+if (typeof WebSocket === "undefined") {
+  console.log("::error title=integration-crash::global WebSocket missing — Node >= 22 required");
+  process.exit(1);
+}
