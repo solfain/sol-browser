@@ -67,7 +67,7 @@ fn param_str<'a>(params: &'a Value, key: &str) -> Result<&'a str, RpcError> {
 }
 
 fn tab_id_of(params: &Value) -> Result<TabId, RpcError> {
-    param_u32(params, "tab_id").map(TabId::from)
+    param_u32(params, "tab_id").map(TabId::new)
 }
 
 fn to_rpc_error(error: SolError) -> RpcError {
@@ -173,7 +173,7 @@ pub async fn run_method(app: &Arc<AppState>, method: &str, params: &Value) -> Rp
             Ok(serde_json::to_value(tabs.list_all()).unwrap_or_else(|_| json!([])))
         }
         "tabs.get" => {
-            let id = param_u32(params, "id").map(TabId::from)?;
+            let id = param_u32(params, "id").map(TabId::new)?;
             let tabs = app.tabs.lock().unwrap_or_else(|p| p.into_inner());
             match tabs.get(id) {
                 Some(tab) => serde_json::to_value(tab).map_err(RpcError::internal),
@@ -186,7 +186,7 @@ pub async fn run_method(app: &Arc<AppState>, method: &str, params: &Value) -> Rp
                 .list_all()
                 .into_iter()
                 .find(|t| t.is_active)
-                .map(|t| json!(u32::from(t.tab_id)))
+                .map(|t| json!(t.tab_id.get()))
                 .unwrap_or(Value::Null))
         }
         "tabs.create" => {
@@ -218,7 +218,7 @@ pub async fn run_method(app: &Arc<AppState>, method: &str, params: &Value) -> Rp
             }
         }
         "tabs.close" => {
-            let id = param_u32(params, "id").map(TabId::from)?;
+            let id = param_u32(params, "id").map(TabId::new)?;
             if let Some(handle) = &engine {
                 engine_call(handle, |reply| EngineCommand::CloseTab { tab_id: id, reply }).await?;
                 Ok(json!({ "closed": id }))
@@ -238,7 +238,7 @@ pub async fn run_method(app: &Arc<AppState>, method: &str, params: &Value) -> Rp
             }
         }
         "tabs.activate" => {
-            let id = param_u32(params, "id").map(TabId::from)?;
+            let id = param_u32(params, "id").map(TabId::new)?;
             if let Some(handle) = &engine {
                 engine_call(handle, |reply| EngineCommand::ActivateTab { tab_id: id, reply })
                     .await?;
@@ -251,14 +251,14 @@ pub async fn run_method(app: &Arc<AppState>, method: &str, params: &Value) -> Rp
             Ok(json!({ "active": id }))
         }
         "tabs.move" => {
-            let tab_id = param_u32(params, "tab_id").map(TabId::from)?;
+            let tab_id = param_u32(params, "tab_id").map(TabId::new)?;
             let index = param_u32(params, "index")?;
             let mut tabs = app.tabs.lock().unwrap_or_else(|p| p.into_inner());
             tabs.move_tab(tab_id, index).map_err(to_rpc_error)?;
             Ok(json!({ "moved": tab_id, "index": index }))
         }
         "tabs.update" => {
-            let id = param_u32(params, "id").map(TabId::from)?;
+            let id = param_u32(params, "id").map(TabId::new)?;
             let mut tabs = app.tabs.lock().unwrap_or_else(|p| p.into_inner());
             let changes = TabChanges {
                 url: params.get("url").and_then(Value::as_str).map(String::from),
@@ -350,7 +350,7 @@ pub async fn run_method(app: &Arc<AppState>, method: &str, params: &Value) -> Rp
             let activate = params.get("activate").and_then(Value::as_bool).unwrap_or(true);
             if let Some(handle) = &engine {
                 let id = engine_call(handle, |reply| EngineCommand::NewWindow { reply }).await?;
-                Ok(json!({ "window_id": u32::from(id), "engine": true, "activate": activate }))
+                Ok(json!({ "window_id": id.get(), "engine": true, "activate": activate }))
             } else {
                 let mut windows = app.windows.lock().unwrap_or_else(|p| p.into_inner());
                 let id = windows.create(Bounds {
@@ -362,7 +362,7 @@ pub async fn run_method(app: &Arc<AppState>, method: &str, params: &Value) -> Rp
                 if activate {
                     windows.activate(id);
                 }
-                Ok(json!({ "window_id": u32::from(id), "engine": false }))
+                Ok(json!({ "window_id": id.get(), "engine": false }))
             }
         }
 
@@ -395,7 +395,7 @@ pub async fn run_method(app: &Arc<AppState>, method: &str, params: &Value) -> Rp
             Ok(json!({ "id": id }))
         }
         "bookmarks.remove" => {
-            let id = param_u32(params, "id").map(BookmarkId::from)?;
+            let id = param_u32(params, "id").map(BookmarkId::new)?;
             let mut store = app.bookmarks.lock().unwrap_or_else(|p| p.into_inner());
             store.remove(id).map_err(to_rpc_error)?;
             Ok(json!({ "removed": true }))

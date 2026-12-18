@@ -376,7 +376,7 @@ async fn frame_handler(
     let (tx, rx) = tokio::sync::oneshot::channel();
     if handle
         .send(EngineCommand::CaptureFrame {
-            tab_id: sol_core::ids::TabId::from(tab_id),
+            tab_id: sol_core::ids::TabId::new(tab_id),
             reply: tx,
         })
         .await

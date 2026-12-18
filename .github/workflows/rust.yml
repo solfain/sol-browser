@@ -43,14 +43,14 @@ jobs:
           jq -r '
             select(.reason == "compiler-message" and .message.level == "error") |
             .message as $m |
-            ($m.spans | map(select(.is_primary)) | first) as $s |
-            ($m.message | gsub("[\\r\\n]"; " ")) as $text |
+            (($m.spans | map(select(.is_primary)) | first) // ($m.spans | first)) as $s |
+            (($m.message | gsub("[\\r\\n]"; " ")) + " | " + ($m.children | map(.message) | join(" ;; ")) + " | code: " + $m.code.code) as $text |
             if $s then
               "::error file=\($s.file),line=\($s.line),title=rustc::\($text)"
             else
               "::error title=rustc::\($text)"
             end
-          ' build.json | head -20
+          ' build.json | head -30
           if [ "$code" -ne 0 ]; then
             echo "::error title=cargo build::cargo build failed with exit code $code (see annotations)"
           fi
@@ -77,14 +77,14 @@ jobs:
           jq -r '
             select(.reason == "compiler-message" and .message.level == "error") |
             .message as $m |
-            ($m.spans | map(select(.is_primary)) | first) as $s |
-            ($m.message | gsub("[\\r\\n]"; " ")) as $text |
+            (($m.spans | map(select(.is_primary)) | first) // ($m.spans | first)) as $s |
+            (($m.message | gsub("[\\r\\n]"; " ")) + " | " + ($m.children | map(.message) | join(" ;; ")) + " | code: " + $m.code.code) as $text |
             if $s then
               "::error file=\($s.file),line=\($s.line),title=clippy::\($text)"
             else
               "::error title=clippy::\($text)"
             end
-          ' clippy.json | head -20
+          ' clippy.json | head -30
           exit $code
 
   browser:
@@ -118,14 +118,14 @@ jobs:
           jq -r '
             select(.reason == "compiler-message" and .message.level == "error") |
             .message as $m |
-            ($m.spans | map(select(.is_primary)) | first) as $s |
-            ($m.message | gsub("[\\\\r\\\\n]"; " ")) as $text |
+            (($m.spans | map(select(.is_primary)) | first) // ($m.spans | first)) as $s |
+            (($m.message | gsub("[\\\\r\\\\n]"; " ")) + " | " + ($m.children | map(.message) | join(" ;; ")) + " | code: " + $m.code.code) as $text |
             if $s then
               "::error file=\\($s.file),line=\\($s.line),title=rustc-musl::\\($text)"
             else
               "::error title=rustc-musl::\\($text)"
             end
-          ' build.json | head -20
+          ' build.json | head -30
           cat build.err | tail -20
           exit $code
 
