@@ -1,0 +1,27 @@
+# Reference clones and scratch (not part of the product)
+audit/
+image-search/
+
+# Rust
+target/
+Cargo.lock.orig
+
+# Node / UI
+node_modules/
+dist/
+.output/
+.vite/
+
+# Python build tooling
+.venv/
+__pycache__/
+*.pyc
+uv.lock.orig
+
+# Chromium build world (never committed)
+chromium-src/
+browser/chromium/
+
+# OS noise
+.DS_Store
+Thumbs.db

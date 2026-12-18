@@ -1,0 +1,27 @@
+SOL Browser
+Copyright (C) 2026 SOL Browser contributors
+
+This product is a derivative work of BrowserOS
+(https://github.com/browseros-ai/BrowserOS), licensed under the GNU Affero
+General Public License v3.0 (see LICENSE). In accordance with that license,
+SOL Browser is distributed under the GNU Affero General Public License,
+version 3 or (at your option) any later version.
+
+Third-party components and their licenses:
+
+1. Chromium (and its constituent components) — BSD-3-Clause and other
+   permissive/copyleft licenses as enumerated in the built product's
+   chrome://credits page. Copyright The Chromium Authors and others.
+2. ungoogled-chromium patches — BSD-3-Clause
+   (see LICENSE.ungoogled_chromium carried from the upstream project).
+3. BrowserOS build and patch tooling (tools/bpatch, patterns from
+   tools/build/bos_build) — AGPL-3.0-or-later, Copyright BrowserOS authors.
+4. Rust crate and npm package dependencies — see Cargo.lock / package-lock.json
+   and their respective license files; license compatibility with AGPL-3.0 is
+   enforced in CI (cargo-deny / license checker).
+
+Perplexity Comet is referenced for UI/UX study only. No Comet source code,
+assets, trademarks, or content are included in this product.
+
+Full license texts for bundled dependencies are shipped in the release
+attribution bundle (NOTICE and THIRD_PARTY_NOTICES in the installer).
