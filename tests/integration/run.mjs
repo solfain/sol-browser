@@ -205,13 +205,18 @@ async function viewerOpen(url) {
   return cdp;
 }
 
-function viewerRest(cdp) {
+async function viewerRest(cdp) {
   // Kill the whole viewer between screenshot sessions: the shell's polling
   // loops and the chrome itself must not compete with the engine under test.
   try { cdp.close(); } catch {}
-  if (viewerProc) {
-    try { viewerProc.kill("SIGTERM"); } catch {}
-    viewerProc = null;
+  const proc = viewerProc;
+  viewerProc = null;
+  if (proc) {
+    const exited = new Promise((resolve) => proc.once("exit", resolve));
+    try { proc.kill("SIGTERM"); } catch {}
+    await Promise.race([exited, sleep(2500)]);
+    // Let the CDP port be fully released before any relaunch.
+    await sleep(500);
   }
 }
 
