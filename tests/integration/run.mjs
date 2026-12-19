@@ -42,14 +42,25 @@ const BASE = `http://127.0.0.1:${IPC_PORT}`;
 const SHELL_URL = `${BASE}/?token=${TOKEN}`;
 const VIEWER_PORT = 9223;
 
+const PROGRESS_LOG = path.resolve("tests/integration/progress.log");
+const SOL_LOG = path.resolve("tests/integration/sol.log");
+fs.writeFileSync(PROGRESS_LOG, `# integration progress ${new Date().toISOString()}\n`);
+fs.writeFileSync(SOL_LOG, `# sol process output ${new Date().toISOString()}\n`);
+
+function note(text) {
+  fs.appendFileSync(PROGRESS_LOG, `${new Date().toISOString()} ${text}\n`);
+}
+
 const results = [];
 function ok(name, detail = "") {
   results.push({ name, pass: true, detail });
+  note(`PASS ${name}${detail ? ` — ${detail}` : ""}`);
   console.log(`PASS  ${name}${detail ? ` — ${detail}` : ""}`);
   console.log(`::notice title=integration::PASS ${name}${detail ? ` — ${detail}` : ""}`);
 }
 function fail(name, detail) {
   results.push({ name, pass: false, detail });
+  note(`FAIL ${name} — ${detail}`);
   console.error(`FAIL  ${name} — ${detail}`);
   console.log(`::error title=integration::FAIL ${name} — ${detail}`);
 }
@@ -66,10 +77,12 @@ async function fetchTo(url, opts = {}, ms = 15000) {
 }
 
 function phase(name) {
+  note(`PHASE ${name}`);
   console.log(`::notice title=phase::${name}`);
 }
 
 async function rpc(method, params = {}) {
+  note(`rpc -> ${method}`);
   const res = await fetchTo(`${BASE}/rpc?token=${TOKEN}`, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -89,7 +102,7 @@ async function waitFor(fn, label, timeoutMs = 30000, intervalMs = 400) {
   while (Date.now() - start < timeoutMs) {
     try {
       const value = await fn();
-      if (value) return value;
+      if (value) { note(`wait ok ${label}`); return value; }
     } catch (err) {
       lastErr = err;
     }
@@ -278,8 +291,8 @@ async function main() {
     "--engine-arg=--disable-gpu",
     "--engine-arg=--disable-dev-shm-usage",
   ], { stdio: ["ignore", "pipe", "pipe"] });
-  sol.stdout.on("data", (d) => process.stdout.write(`[sol] ${d}`));
-  sol.stderr.on("data", (d) => process.stderr.write(`[sol] ${d}`));
+  sol.stdout.on("data", (d) => { fs.appendFileSync(SOL_LOG, d); process.stdout.write(`[sol] ${d}`); });
+  sol.stderr.on("data", (d) => { fs.appendFileSync(SOL_LOG, d); process.stderr.write(`[sol] ${d}`); });
   const solExited = new Promise((resolve) => sol.on("exit", (code) => resolve(code)));
 
 
@@ -483,11 +496,13 @@ async function main() {
 
 // Global watchdog: never hang the runner silently.
 setTimeout(() => {
+  note("WATCHDOG fired at 20 minutes");
   console.log("::error title=integration-watchdog::run exceeded 20 minutes — aborting");
   process.exit(1);
 }, 20 * 60 * 1000).unref?.();
 
 main().catch((err) => {
+  note(`CRASH ${err && err.stack ? err.stack : err}`);
   console.error("integration run crashed:", err);
   console.log(`::error title=integration-crash::${err && err.stack ? err.stack : err}`);
   process.exit(1);
