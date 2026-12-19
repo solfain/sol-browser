@@ -147,6 +147,33 @@ class Cdp {
   }
 }
 
+// Viewer chrome is launched only around screenshot sessions (two chromes on a
+// 2-core runner starve each other). chrome-headless-shell is headless by nature
+// and takes exactly one URL target.
+let viewerProc = null;
+let viewerErr = "";
+let viewerProfileDir = "/tmp/sol-viewer-profile";
+
+async function ensureViewer() {
+  if (viewerProc) return;
+  viewerErr = "";
+  viewerProc = spawn(VIEWER_BIN, [
+    "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage",
+    `--remote-debugging-port=${VIEWER_PORT}`,
+    `--user-data-dir=${viewerProfileDir}`,
+    "about:blank",
+  ], { stdio: ["ignore", "pipe", "pipe"] });
+  viewerProc.stdout.on("data", (d) => { viewerErr += d.toString(); });
+  viewerProc.stderr.on("data", (d) => { viewerErr += d.toString(); });
+  await waitFor(async () => {
+    const res = await fetchTo(`http://127.0.0.1:${VIEWER_PORT}/json/version`, {}, 4000);
+    return res.ok;
+  }, "viewer chrome CDP", 20000).catch((err) => {
+    console.log(`::error title=viewer::viewer chrome did not start — stderr tail: ${viewerErr.slice(-600)}`);
+    throw err;
+  });
+}
+
 async function viewerOpen(url) {
   let list = await (await fetch(`http://127.0.0.1:${VIEWER_PORT}/json/list`)).json();
   let page = list.find((t) => t.type === "page");
@@ -220,6 +247,7 @@ async function clickAt(cdp, selector) {
 async function main() {
   fs.mkdirSync(OUT_DIR, { recursive: true });
   const profileRoot = fs.mkdtempSync(path.join(os.tmpdir(), "sol-it-"));
+  viewerProfileDir = path.join(profileRoot, "viewer-profile");
   console.log(`sol: ${SOL_BIN}\nengine: ${ENGINE_BIN}\nprofile: ${profileRoot}`);
   console.log(`::notice title=integration::starting — sol=${SOL_BIN} engine=${ENGINE_BIN}`);
 
@@ -238,30 +266,6 @@ async function main() {
   sol.stderr.on("data", (d) => process.stderr.write(`[sol] ${d}`));
   const solExited = new Promise((resolve) => sol.on("exit", (code) => resolve(code)));
 
-  // Viewer chrome is launched only around screenshot sessions (two chromes on
-  // a 2-core runner starve each other). chrome-headless-shell is headless by
-  // nature and takes exactly one URL target.
-  let viewerProc = null;
-  let viewerErr = "";
-  async function ensureViewer() {
-    if (viewerProc) return;
-    viewerErr = "";
-    viewerProc = spawn(VIEWER_BIN, [
-      "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage",
-      `--remote-debugging-port=${VIEWER_PORT}`,
-      `--user-data-dir=${path.join(profileRoot, "viewer-profile")}`,
-      "about:blank",
-    ], { stdio: ["ignore", "pipe", "pipe"] });
-    viewerProc.stdout.on("data", (d) => { viewerErr += d.toString(); });
-    viewerProc.stderr.on("data", (d) => { viewerErr += d.toString(); });
-    await waitFor(async () => {
-      const res = await fetchTo(`http://127.0.0.1:${VIEWER_PORT}/json/version`, {}, 4000);
-      return res.ok;
-    }, "viewer chrome CDP", 20000).catch((err) => {
-      console.log(`::error title=viewer::viewer chrome did not start — stderr tail: ${viewerErr.slice(-600)}`);
-      throw err;
-    });
-  }
 
   try {
     await waitFor(async () => {
