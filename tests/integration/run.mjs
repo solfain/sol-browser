@@ -211,18 +211,15 @@ async function viewerOpen(url) {
 }
 
 async function viewerRest(cdp) {
-  // Kill the whole viewer between screenshot sessions: the shell's polling
-  // loops and the chrome itself must not compete with the engine under test.
+  // Park the viewer on about:blank between screenshot sessions: the shell's
+  // polling loops must not compete with the engine under test, and a parked
+  // chrome costs no measurable CPU. The process itself stays alive — kill/
+  // relaunch races on the CDP port and profile lock are not worth it.
+  try {
+    await cdp.send("Page.navigate", { url: "about:blank" });
+    await sleep(250);
+  } catch {}
   try { cdp.close(); } catch {}
-  const proc = viewerProc;
-  viewerProc = null;
-  if (proc) {
-    const exited = new Promise((resolve) => proc.once("exit", resolve));
-    try { proc.kill("SIGTERM"); } catch {}
-    await Promise.race([exited, sleep(2500)]);
-    // Let the CDP port be fully released before any relaunch.
-    await sleep(500);
-  }
 }
 
 async function viewerShot(cdp, file, { width = 1440, height = 900 } = {}) {
@@ -298,7 +295,7 @@ async function main() {
       await viewerShot(probe, "00-net-probe.png");
       await viewerRest(probe);
     } catch (err) {
-      console.log(`::error title=net-probe::viewer direct navigation failed: ${err.message}`);
+      console.log(`::error title=net-probe::viewer direct navigation failed: ${err.message} | viewerErr=${(globalThis.__viewerErr || "").slice(-300)}`);
     }
 
     const status = await rpc("app.status");
