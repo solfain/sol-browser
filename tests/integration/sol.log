@@ -1,0 +1,23 @@
+# sol process output 2026-12-19T03:00:25.994Z
+[2m2026-12-19T03:00:25.999484Z[0m [32m INFO[0m [2msol[0m[2m:[0m SOL application layer starting (0.1.0)
+[2m2026-12-19T03:00:25.999580Z[0m [32m INFO[0m [2msol[0m[2m:[0m sol-ipc + SOL shell listening on http://127.0.0.1:8787 (bearer token required)
+[2m2026-12-19T03:00:25.999950Z[0m [32m INFO[0m [2msol::engine[0m[2m:[0m engine started (pid 4849): /home/runner/browsers/chrome-headless-shell/linux-159.0.8154.112/chrome-headless-shell-linux64/chrome-headless-shell --remote-debugging-port=49337 --user-data-dir=/tmp/sol-it-GuPquu/Profiles/default --no-first-run --no-default-browser-check --sol-app-port=8787 --sol-app-token=integration-test-token --no-sandbox --disable-gpu --disable-dev-shm-usage
+[1219/030026.032703:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are "tcp" and on UNIX "unix")
+[1219/030026.032743:WARNING:dbus/object_proxy.cc:439] Failed to connect to NameOwnerChanged signal for object: /org/freedesktop/portal/desktop
+[1219/030026.032757:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are "tcp" and on UNIX "unix")
+[1219/030026.032769:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are "tcp" and on UNIX "unix")
+[1219/030026.041422:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are "tcp" and on UNIX "unix")
+[1219/030026.046328:WARNING:media/gpu/vaapi/vaapi_wrapper.cc:1651] drmGetDevices2() has not found any devices
+[1219/030027.188005:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: 
+[1219/030027.188099:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are "tcp" and on UNIX "unix")
+
+DevTools listening on ws://127.0.0.1:49337/devtools/browser/c708f079-7908-4eac-915e-a0af71197560
+[1219/030027.195610:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: 
+[2m2026-12-19T03:00:27.502952Z[0m [32m INFO[0m [2msol[0m[2m:[0m browser service attached to engine CDP on port 49337
+[1219/030034.945178:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are "tcp" and on UNIX "unix")
+[1219/030034.945222:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: 
+[1219/030045.170286:INFO:CONSOLE:3] "Using Matomo site id from env of  13", source: https://www.rfc-editor.org/_nuxt/1.190.2/DEN30o6e.js (3)
+[1219/030045.516753:INFO:CONSOLE:8] "scroll.ts animateActiveIndex  0", source: https://www.rfc-editor.org/_nuxt/1.190.2/C92_KXBo.js (8)
+[1219/030045.516798:INFO:CONSOLE:8] "scroll.ts:useTocActiveId() on mounted section-1", source: https://www.rfc-editor.org/_nuxt/1.190.2/C92_KXBo.js (8)
+[1219/030045.516814:INFO:CONSOLE:8] "scroll.ts:useScrollTocContainer() on mounted", source: https://www.rfc-editor.org/_nuxt/1.190.2/C92_KXBo.js (8)
+[1219/030045.517781:INFO:CONSOLE:6] "hasWordBreakMode,false,isDidYouMeanActive,false,isAbnfDiagramsActive,false,searchObsoletedDefaults,false,isPublicationStreamActive,false", source: https://www.rfc-editor.org/_nuxt/1.190.2/C92_KXBo.js (6)
