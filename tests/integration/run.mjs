@@ -152,19 +152,24 @@ class Cdp {
 // and takes exactly one URL target.
 let viewerProc = null;
 let viewerErr = "";
-let viewerProfileDir = "/tmp/sol-viewer-profile";
+let viewerProfileRoot = "/tmp";
+let viewerLaunches = 0;
 
 async function ensureViewer() {
   if (viewerProc) return;
   viewerErr = "";
+  // Fresh profile dir per launch: a killed chrome can leave a singleton lock
+  // that makes a relaunch silently attach to the dying process.
+  viewerLaunches += 1;
   viewerProc = spawn(VIEWER_BIN, [
     "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage",
     `--remote-debugging-port=${VIEWER_PORT}`,
-    `--user-data-dir=${viewerProfileDir}`,
+    `--user-data-dir=${path.join(viewerProfileRoot, `viewer-${viewerLaunches}`)}`,
     "about:blank",
   ], { stdio: ["ignore", "pipe", "pipe"] });
   viewerProc.stdout.on("data", (d) => { viewerErr += d.toString(); });
   viewerProc.stderr.on("data", (d) => { viewerErr += d.toString(); });
+  viewerProc.once("exit", () => { viewerProc = null; });
   await waitFor(async () => {
     const res = await fetchTo(`http://127.0.0.1:${VIEWER_PORT}/json/version`, {}, 4000);
     return res.ok;
@@ -252,7 +257,7 @@ async function clickAt(cdp, selector) {
 async function main() {
   fs.mkdirSync(OUT_DIR, { recursive: true });
   const profileRoot = fs.mkdtempSync(path.join(os.tmpdir(), "sol-it-"));
-  viewerProfileDir = path.join(profileRoot, "viewer-profile");
+  viewerProfileRoot = profileRoot;
   console.log(`sol: ${SOL_BIN}\nengine: ${ENGINE_BIN}\nprofile: ${profileRoot}`);
   console.log(`::notice title=integration::starting — sol=${SOL_BIN} engine=${ENGINE_BIN}`);
 
