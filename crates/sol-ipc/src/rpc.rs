@@ -97,7 +97,18 @@ async fn engine_call<T>(
     build: impl FnOnce(tokio::sync::oneshot::Sender<Result<T, SolError>>) -> EngineCommand,
 ) -> Result<T, RpcError> {
     let (tx, rx) = tokio::sync::oneshot::channel();
-    handle.send(build(tx)).await.map_err(to_rpc_error)?;
+    // Bounded enqueue: a saturated browser service must surface an error,
+    // never hang the HTTP handler.
+    let command = build(tx);
+    match tokio::time::timeout(std::time::Duration::from_secs(5), handle.send(command)).await {
+        Ok(Ok(())) => {}
+        Ok(Err(error)) => return Err(to_rpc_error(error)),
+        Err(_) => {
+            return Err(RpcError::internal(
+                "browser service command queue is saturated (5s)",
+            ));
+        }
+    }
     EngineHandle::await_reply(rx).await.map_err(to_rpc_error)
 }
 

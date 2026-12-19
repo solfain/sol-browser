@@ -60,14 +60,25 @@ function assert(cond, name, detail) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/** Bounded fetch — no request in this test may hang without a name. */
+async function fetchTo(url, opts = {}, ms = 15000) {
+  return fetch(url, { ...opts, signal: AbortSignal.timeout(ms) });
+}
+
+function phase(name) {
+  console.log(`::notice title=phase::${name}`);
+}
+
 async function rpc(method, params = {}) {
-  const res = await fetch(`${BASE}/rpc?token=${TOKEN}`, {
+  const res = await fetchTo(`${BASE}/rpc?token=${TOKEN}`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ jsonrpc: "2.0", id: Date.now(), method, params }),
-    signal: AbortSignal.timeout(30000),
-  });
-  const body = await res.json();
+  }, 30000);
+  const body = await Promise.race([
+    res.json(),
+    new Promise((_, reject) => setTimeout(() => reject(new Error(`${method}: rpc body timeout`)), 15000)),
+  ]);
   if (body.error) throw new Error(`${method}: ${body.error.message || JSON.stringify(body.error)}`);
   return body.result;
 }
@@ -142,16 +153,16 @@ async function viewerOpen(url) {
   if (!page) {
     // No page target yet — create one (PUT on modern Chrome, GET on old).
     try {
-      const r = await fetch(`http://127.0.0.1:${VIEWER_PORT}/json/new?about:blank`, { method: "PUT" });
+      const r = await fetchTo(`http://127.0.0.1:${VIEWER_PORT}/json/new?about:blank`, { method: "PUT" });
       page = await r.json();
     } catch {}
     if (!page || !page.webSocketDebuggerUrl) {
       try {
-        const r = await fetch(`http://127.0.0.1:${VIEWER_PORT}/json/new?about:blank`);
+        const r = await fetchTo(`http://127.0.0.1:${VIEWER_PORT}/json/new?about:blank`);
         page = await r.json();
       } catch {}
     }
-    list = await (await fetch(`http://127.0.0.1:${VIEWER_PORT}/json/list`)).json();
+    list = await (await fetchTo(`http://127.0.0.1:${VIEWER_PORT}/json/list`)).json();
     page = list.find((t) => t.type === "page") || page;
   }
   if (!page || !page.webSocketDebuggerUrl) {
@@ -240,13 +251,13 @@ async function main() {
 
   try {
     await waitFor(async () => {
-      const res = await fetch(`${BASE}/health`);
+      const res = await fetchTo(`${BASE}/health`);
       return res.ok;
     }, "sol /health", 30000);
 
     try {
       await waitFor(async () => {
-        const res = await fetch(`http://127.0.0.1:${VIEWER_PORT}/json/version`);
+        const res = await fetchTo(`http://127.0.0.1:${VIEWER_PORT}/json/version`);
         return res.ok;
       }, "viewer chrome CDP", 20000);
     } catch (err) {
@@ -312,7 +323,7 @@ async function main() {
     } catch (err) {
       let frameBytes = -1;
       try {
-        const r = await fetch(`${BASE}/frame/${tabId}?token=${TOKEN}`);
+        const r = await fetchTo(`${BASE}/frame/${tabId}?token=${TOKEN}`);
         frameBytes = (await r.arrayBuffer()).byteLength;
       } catch {}
       throw new Error(
@@ -341,6 +352,7 @@ async function main() {
     ok("second site navigates", "iana.org");
 
     // ---- 4. real back / forward via engine history ----
+    phase("back/forward");
     const back = await rpc("nav.back", { tab_id: tabId });
     assert(String(back.url).includes("example.com"), "nav.back returns previous page", String(back.url));
     await waitFor(async () => {
@@ -350,6 +362,7 @@ async function main() {
     const navAfterBack = await rpc("nav.state", { tab_id: tabId });
     assert(navAfterBack.can_go_forward === true, "can_go_forward after back");
 
+    phase("nav.forward");
     const fwd = await rpc("nav.forward", { tab_id: tabId });
     assert(String(fwd.url).includes("iana.org"), "nav.forward returns next page", String(fwd.url));
     await waitFor(async () => {
@@ -359,6 +372,7 @@ async function main() {
     ok("back/forward use engine history");
 
     // ---- 5. reload reflects real loading state ----
+    phase("reload");
     await rpc("nav.reload", { tab_id: tabId });
     const sawLoading = await waitFor(async () => {
       const nav = await rpc("nav.state", { tab_id: tabId });
@@ -371,6 +385,7 @@ async function main() {
     ok("reload works", `loading transition observed: ${sawLoading === true}`);
 
     // ---- 6. independent tabs ----
+    phase("independent-tabs");
     const second = await rpc("tabs.create", {
       url: "https://www.rfc-editor.org/rfc/rfc2616", activate: true,
     });
@@ -394,6 +409,7 @@ async function main() {
     }
 
     // ---- 7. theme switching (persisted setting) ----
+    phase("theme-menu-resize");
     await rpc("settings.set", { key: "theme", value: "dark" });
     const theme = await rpc("settings.get", { key: "theme" });
     assert(theme === "dark", "theme setting persists", String(theme));
@@ -411,7 +427,8 @@ async function main() {
     ok("theme + menu + resize screenshots captured");
 
     // ---- 10. frames come from the real engine (non-empty JPEG) ----
-    const frameRes = await fetch(`${BASE}/frame/${tabId}?token=${TOKEN}`);
+    phase("frames-close");
+    const frameRes = await fetchTo(`${BASE}/frame/${tabId}?token=${TOKEN}`);
     const frameBytes = (await frameRes.arrayBuffer()).byteLength;
     assert(frameRes.ok && frameBytes > 2000, "live page frame is a real render", `${frameBytes} bytes`);
 
