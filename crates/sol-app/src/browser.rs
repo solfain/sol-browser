@@ -477,10 +477,9 @@ impl BrowserService {
             return;
         };
         match event.method.as_str() {
-            "Page.frameStartedLoading" => {
-                self.mark_loading(tab_id);
-                self.publish_state();
-            }
+            // NOTE: Page.frameStartedLoading fires per subframe and caused
+            // event storms on multi-frame sites; loading state is driven by
+            // explicit nav commands plus main-frame frameNavigated instead.
             "Page.frameNavigated" => {
                 // Main-frame navigations only.
                 let is_main = event
@@ -495,6 +494,7 @@ impl BrowserService {
                         .and_then(|f| f.get("url"))
                         .and_then(Value::as_str)
                     {
+                        self.mark_loading(tab_id);
                         let _ = mutex_lock(&self.app.tabs).update(
                             tab_id,
                             TabChanges {

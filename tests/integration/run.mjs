@@ -65,6 +65,7 @@ async function rpc(method, params = {}) {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ jsonrpc: "2.0", id: Date.now(), method, params }),
+    signal: AbortSignal.timeout(30000),
   });
   const body = await res.json();
   if (body.error) throw new Error(`${method}: ${body.error.message || JSON.stringify(body.error)}`);
@@ -166,6 +167,15 @@ async function viewerOpen(url) {
   return cdp;
 }
 
+async function viewerRest(cdp) {
+  // Stop the shell's polling loops while the test is not screenshotting.
+  try {
+    await cdp.send("Page.navigate", { url: "about:blank" });
+    await sleep(250);
+  } catch {}
+  cdp.close();
+}
+
 async function viewerShot(cdp, file, { width = 1440, height = 900 } = {}) {
   await cdp.send("Emulation.setDeviceMetricsOverride", {
     width, height, deviceScaleFactor: 1, mobile: false,
@@ -255,7 +265,7 @@ async function main() {
       });
       console.log(`::notice title=net-probe::viewer direct navigation sees: ${result.value}`);
       await viewerShot(probe, "00-net-probe.png");
-      probe.close();
+      await viewerRest(probe);
     } catch (err) {
       console.log(`::error title=net-probe::viewer direct navigation failed: ${err.message}`);
     }
@@ -284,7 +294,7 @@ async function main() {
     {
       const cdp = await viewerOpen(SHELL_URL);
       await viewerShot(cdp, "01-newtab-light.png");
-      cdp.close();
+      await viewerRest(cdp);
     }
     ok("new-tab page renders");
 
@@ -319,7 +329,7 @@ async function main() {
     {
       const cdp = await viewerOpen(SHELL_URL);
       await viewerShot(cdp, "02-page-loaded.png");
-      cdp.close();
+      await viewerRest(cdp);
     }
 
     // ---- 3. forward navigation to a second real site ----
@@ -380,7 +390,7 @@ async function main() {
     {
       const cdp = await viewerOpen(SHELL_URL);
       await viewerShot(cdp, "03-multiple-tabs.png");
-      cdp.close();
+      await viewerRest(cdp);
     }
 
     // ---- 7. theme switching (persisted setting) ----
@@ -396,7 +406,7 @@ async function main() {
       await clickAt(cdp, "#menu-btn");
       // ---- 9. window resize re-flows the shell ----
       await viewerShot(cdp, "06-compact-window.png", { width: 900, height: 720 });
-      cdp.close();
+      await viewerRest(cdp);
     }
     ok("theme + menu + resize screenshots captured");
 
