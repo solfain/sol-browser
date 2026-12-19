@@ -178,13 +178,14 @@ async function viewerOpen(url) {
   return cdp;
 }
 
-async function viewerRest(cdp) {
-  // Stop the shell's polling loops while the test is not screenshotting.
-  try {
-    await cdp.send("Page.navigate", { url: "about:blank" });
-    await sleep(250);
-  } catch {}
-  cdp.close();
+function viewerRest(cdp) {
+  // Kill the whole viewer between screenshot sessions: the shell's polling
+  // loops and the chrome itself must not compete with the engine under test.
+  try { cdp.close(); } catch {}
+  if (viewerProc) {
+    try { viewerProc.kill("SIGTERM"); } catch {}
+    viewerProc = null;
+  }
 }
 
 async function viewerShot(cdp, file, { width = 1440, height = 900 } = {}) {
@@ -231,23 +232,36 @@ async function main() {
     "--token", TOKEN,
     "--engine-arg=--no-sandbox",
     "--engine-arg=--disable-gpu",
+    "--engine-arg=--disable-dev-shm-usage",
   ], { stdio: ["ignore", "pipe", "pipe"] });
   sol.stdout.on("data", (d) => process.stdout.write(`[sol] ${d}`));
   sol.stderr.on("data", (d) => process.stderr.write(`[sol] ${d}`));
   const solExited = new Promise((resolve) => sol.on("exit", (code) => resolve(code)));
 
-  // chrome-headless-shell is headless by nature (no --headless switch) and
-  // rejects startup URL targets ("Multiple targets are not supported"), so the
-  // viewer is launched exactly like the engine: flags only, no URL.
-  const viewer = spawn(VIEWER_BIN, [
-    "--no-sandbox", "--disable-gpu",
-    `--remote-debugging-port=${VIEWER_PORT}`,
-    `--user-data-dir=${path.join(profileRoot, "viewer-profile")}`,
-    "about:blank",
-  ], { stdio: ["ignore", "pipe", "pipe"] });
+  // Viewer chrome is launched only around screenshot sessions (two chromes on
+  // a 2-core runner starve each other). chrome-headless-shell is headless by
+  // nature and takes exactly one URL target.
+  let viewerProc = null;
   let viewerErr = "";
-  viewer.stdout.on("data", (d) => { viewerErr += d.toString(); });
-  viewer.stderr.on("data", (d) => { viewerErr += d.toString(); });
+  async function ensureViewer() {
+    if (viewerProc) return;
+    viewerErr = "";
+    viewerProc = spawn(VIEWER_BIN, [
+      "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage",
+      `--remote-debugging-port=${VIEWER_PORT}`,
+      `--user-data-dir=${path.join(profileRoot, "viewer-profile")}`,
+      "about:blank",
+    ], { stdio: ["ignore", "pipe", "pipe"] });
+    viewerProc.stdout.on("data", (d) => { viewerErr += d.toString(); });
+    viewerProc.stderr.on("data", (d) => { viewerErr += d.toString(); });
+    await waitFor(async () => {
+      const res = await fetchTo(`http://127.0.0.1:${VIEWER_PORT}/json/version`, {}, 4000);
+      return res.ok;
+    }, "viewer chrome CDP", 20000).catch((err) => {
+      console.log(`::error title=viewer::viewer chrome did not start — stderr tail: ${viewerErr.slice(-600)}`);
+      throw err;
+    });
+  }
 
   try {
     await waitFor(async () => {
@@ -255,15 +269,7 @@ async function main() {
       return res.ok;
     }, "sol /health", 30000);
 
-    try {
-      await waitFor(async () => {
-        const res = await fetchTo(`http://127.0.0.1:${VIEWER_PORT}/json/version`);
-        return res.ok;
-      }, "viewer chrome CDP", 20000);
-    } catch (err) {
-      console.log(`::error title=viewer::viewer chrome did not start — stderr tail: ${viewerErr.slice(-600)}`);
-      throw err;
-    }
+    await ensureViewer();
     ok("viewer chrome ready");
 
     // Network probe through the same chrome binary, outside sol: distinguishes
@@ -285,7 +291,7 @@ async function main() {
     await waitFor(async () => {
       const s = await rpc("app.status");
       return s.engine_attached === true;
-    }, "engine attach", 45000).catch((err) => {
+    }, "engine attach", 60000, 1000).catch((err) => {
       throw new Error(`${err.message} | app.status=${JSON.stringify(status)}`);
     });
     ok("sol started with engine attached", status.version);
@@ -319,7 +325,7 @@ async function main() {
         lastNav = await rpc("nav.state", { tab_id: tabId });
         lastTab = await rpc("tabs.get", { id: tabId });
         return !lastNav.is_loading && lastNav.url.startsWith("https://example.com");
-      }, "example.com navigation", 45000);
+      }, "example.com navigation", 60000, 1000);
     } catch (err) {
       let frameBytes = -1;
       try {
@@ -333,7 +339,7 @@ async function main() {
     const tabInfo = await waitFor(async () => {
       const t = await rpc("tabs.get", { id: tabId });
       return t.title.includes("Example") ? t : null;
-    }, "example.com title", 30000);
+    }, "example.com title", 60000, 1000);
     ok("address-bar navigation loads real site", `${tabInfo.url} · ${tabInfo.title}`);
 
     await sleep(600);
@@ -348,7 +354,7 @@ async function main() {
     await waitFor(async () => {
       const nav = await rpc("nav.state", { tab_id: tabId });
       return !nav.is_loading && nav.url.includes("iana.org");
-    }, "iana.org navigation", 45000);
+    }, "iana.org navigation", 60000, 1000);
     ok("second site navigates", "iana.org");
 
     // ---- 4. real back / forward via engine history ----
@@ -358,7 +364,7 @@ async function main() {
     await waitFor(async () => {
       const nav = await rpc("nav.state", { tab_id: tabId });
       return !nav.is_loading && nav.url.includes("example.com");
-    }, "back navigation settles", 30000);
+    }, "back navigation settles", 60000, 1000);
     const navAfterBack = await rpc("nav.state", { tab_id: tabId });
     assert(navAfterBack.can_go_forward === true, "can_go_forward after back");
 
@@ -368,7 +374,7 @@ async function main() {
     await waitFor(async () => {
       const nav = await rpc("nav.state", { tab_id: tabId });
       return !nav.is_loading && nav.url.includes("iana.org");
-    }, "forward navigation settles", 30000);
+    }, "forward navigation settles", 60000, 1000);
     ok("back/forward use engine history");
 
     // ---- 5. reload reflects real loading state ----
@@ -381,7 +387,7 @@ async function main() {
     await waitFor(async () => {
       const nav = await rpc("nav.state", { tab_id: tabId });
       return !nav.is_loading;
-    }, "reload completes", 30000);
+    }, "reload completes", 60000, 1000);
     ok("reload works", `loading transition observed: ${sawLoading === true}`);
 
     // ---- 6. independent tabs ----
@@ -393,7 +399,7 @@ async function main() {
     await waitFor(async () => {
       const nav = await rpc("nav.state", { tab_id: secondId });
       return !nav.is_loading && nav.url.includes("rfc-editor.org");
-    }, "second tab navigation", 45000);
+    }, "second tab navigation", 60000, 1000);
     const firstNav = await rpc("nav.state", { tab_id: tabId });
     const secondNav = await rpc("nav.state", { tab_id: secondId });
     assert(
@@ -442,7 +448,7 @@ async function main() {
     await rpc("settings.set", { key: "theme", value: "light" });
   } finally {
     sol.kill("SIGTERM");
-    viewer.kill("SIGTERM");
+    if (viewerProc) viewerProc.kill("SIGTERM");
     await Promise.race([solExited, sleep(3000)]);
     try { execFileSync("pkill", ["-f", `remote-debugging-port=${VIEWER_PORT}`]); } catch {}
   }
@@ -457,9 +463,9 @@ async function main() {
 
 // Global watchdog: never hang the runner silently.
 setTimeout(() => {
-  console.log("::error title=integration-watchdog::run exceeded 12 minutes — aborting");
+  console.log("::error title=integration-watchdog::run exceeded 20 minutes — aborting");
   process.exit(1);
-}, 12 * 60 * 1000).unref?.();
+}, 20 * 60 * 1000).unref?.();
 
 main().catch((err) => {
   console.error("integration run crashed:", err);
