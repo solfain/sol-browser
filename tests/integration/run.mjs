@@ -120,10 +120,19 @@ class Cdp {
   }
   static async connect(url) {
     const ws = new WebSocket(url);
-    await new Promise((resolve, reject) => {
-      ws.addEventListener("open", resolve, { once: true });
-      ws.addEventListener("error", reject, { once: true });
-    });
+    try {
+      await Promise.race([
+        new Promise((resolve, reject) => {
+          ws.addEventListener("open", resolve, { once: true });
+          ws.addEventListener("error", reject, { once: true });
+        }),
+        new Promise((_, reject) =>
+          setTimeout(() => reject(new Error("cdp ws connect timeout (10s)")), 10000)),
+      ]);
+    } catch (err) {
+      try { ws.close(); } catch {}
+      throw err;
+    }
     return new Cdp(ws);
   }
   send(method, params = {}) {
