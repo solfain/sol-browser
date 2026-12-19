@@ -46,7 +46,7 @@ impl WsConnection {
     /// Wraps an established stream (used by [`Self::connect`]).
     pub fn from_stream(ws: WsStream) -> Self {
         let (mut writer, mut reader) = ws.split();
-        let (to_writer, mut from_service) = mpsc::channel::<Message>(256);
+        let (to_writer, mut from_service) = mpsc::channel::<Message>(1024);
         let (event_tx, event_rx) = mpsc::unbounded_channel::<CdpEvent>();
         let pending: PendingMap = Arc::new(Mutex::new(HashMap::new()));
         let pending_reader = pending.clone();
@@ -142,10 +142,15 @@ impl WsConnection {
             map.insert(id, tx);
         }
         let text = serde_json::to_string(&request).map_err(|e| SolError::Engine(e.to_string()))?;
-        self.to_writer
-            .send(Message::Text(text.into()))
-            .await
-            .map_err(|e| SolError::Engine(format!("cdp send failed: {e}")))?;
+        // The send is bounded too: a wedged writer queue must fail the request
+        // instead of stalling the caller (and with it the browser service).
+        timeout(
+            Duration::from_secs(5),
+            self.to_writer.send(Message::Text(text.into())),
+        )
+        .await
+        .map_err(|_| SolError::Engine(format!("cdp send queue full/timeout on {method}")))?
+        .map_err(|e| SolError::Engine(format!("cdp send failed: {e}")))?;
         let response = timeout(Duration::from_secs(10), rx)
             .await
             .map_err(|_| SolError::Engine(format!("cdp timeout on {method}")))?

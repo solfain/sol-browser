@@ -50,9 +50,18 @@ function logError(err) { console.error("[sol]", err); }
 
 /* ---------------- events stream ---------------- */
 
+let refreshTimer = null;
+function scheduleRefresh() {
+  if (refreshTimer) return;
+  refreshTimer = setTimeout(() => {
+    refreshTimer = null;
+    refresh().catch(logError);
+  }, 150);
+}
+
 function connectEvents() {
   const ws = new WebSocket(eventsUrl);
-  ws.onmessage = () => { refresh(); };
+  ws.onmessage = () => { scheduleRefresh(); };
   ws.onclose = () => setTimeout(connectEvents, 1500);
   ws.onerror = () => ws.close();
 }
