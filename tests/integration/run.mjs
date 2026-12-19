@@ -41,6 +41,13 @@ const TOKEN = "integration-test-token";
 const BASE = `http://127.0.0.1:${IPC_PORT}`;
 const SHELL_URL = `${BASE}/?token=${TOKEN}`;
 const VIEWER_PORT = 9223;
+// Test sites (env-overridable for sandboxed runs): must all be real websites.
+const SITE_A = process.env.SITE_A || "https://example.com/";
+const SITE_A_TITLE = process.env.SITE_A_TITLE || "Example";
+const SITE_B = process.env.SITE_B || "https://www.iana.org/domains/reserved";
+const SITE_B_HOST = process.env.SITE_B_HOST || "iana.org";
+const SITE_C = process.env.SITE_C || "https://www.rfc-editor.org/rfc/rfc2616";
+const SITE_C_HOST = process.env.SITE_C_HOST || "rfc-editor.org";
 
 const PROGRESS_LOG = path.resolve("tests/integration/progress.log");
 const SOL_LOG = path.resolve("tests/integration/sol.log");
@@ -93,6 +100,7 @@ async function rpc(method, params = {}) {
     new Promise((_, reject) => setTimeout(() => reject(new Error(`${method}: rpc body timeout`)), 15000)),
   ]);
   if (body.error) throw new Error(`${method}: ${body.error.message || JSON.stringify(body.error)}`);
+  note(`rpc <- ${method}`);
   return body.result;
 }
 
@@ -290,6 +298,7 @@ async function main() {
     "--engine-arg=--no-sandbox",
     "--engine-arg=--disable-gpu",
     "--engine-arg=--disable-dev-shm-usage",
+    ...(process.env.EXTRA_ENGINE_ARGS || "").split(" ").filter(Boolean).map((a) => `--engine-arg=${a}`),
   ], { stdio: ["ignore", "pipe", "pipe"] });
   sol.stdout.on("data", (d) => { fs.appendFileSync(SOL_LOG, d); process.stdout.write(`[sol] ${d}`); });
   sol.stderr.on("data", (d) => { fs.appendFileSync(SOL_LOG, d); process.stderr.write(`[sol] ${d}`); });
@@ -349,7 +358,7 @@ async function main() {
     ok("new-tab page renders");
 
     // ---- 2. address-bar navigation loads a real site ----
-    const tab = await rpc("tabs.create", { url: "https://example.com/", activate: true });
+    const tab = await rpc("tabs.create", { url: SITE_A, activate: true });
     const tabId = tab.tab_id;
     let lastNav = null;
     let lastTab = null;
@@ -357,7 +366,7 @@ async function main() {
       await waitFor(async () => {
         lastNav = await rpc("nav.state", { tab_id: tabId });
         lastTab = await rpc("tabs.get", { id: tabId });
-        return !lastNav.is_loading && lastNav.url.startsWith("https://example.com");
+        return !lastNav.is_loading && lastNav.url.startsWith(SITE_A.split("/").slice(0, 3).join("/"));
       }, "example.com navigation", 60000, 1000);
     } catch (err) {
       let frameBytes = -1;
@@ -371,7 +380,7 @@ async function main() {
     }
     const tabInfo = await waitFor(async () => {
       const t = await rpc("tabs.get", { id: tabId });
-      return t.title.includes("Example") ? t : null;
+      return t.title.includes(SITE_A_TITLE) ? t : null;
     }, "example.com title", 60000, 1000);
     ok("address-bar navigation loads real site", `${tabInfo.url} · ${tabInfo.title}`);
 
@@ -383,30 +392,30 @@ async function main() {
     }
 
     // ---- 3. forward navigation to a second real site ----
-    await rpc("nav.goto", { tab_id: tabId, url: "https://www.iana.org/domains/reserved" });
+    await rpc("nav.goto", { tab_id: tabId, url: SITE_B });
     await waitFor(async () => {
       const nav = await rpc("nav.state", { tab_id: tabId });
-      return !nav.is_loading && nav.url.includes("iana.org");
+      return !nav.is_loading && nav.url.includes(SITE_B_HOST);
     }, "iana.org navigation", 60000, 1000);
     ok("second site navigates", "iana.org");
 
     // ---- 4. real back / forward via engine history ----
     phase("back/forward");
     const back = await rpc("nav.back", { tab_id: tabId });
-    assert(String(back.url).includes("example.com"), "nav.back returns previous page", String(back.url));
+    assert(String(back.url).includes(SITE_A.split("/")[2]), "nav.back returns previous page", String(back.url));
     await waitFor(async () => {
       const nav = await rpc("nav.state", { tab_id: tabId });
-      return !nav.is_loading && nav.url.includes("example.com");
+      return !nav.is_loading && nav.url.includes(SITE_A.split("/")[2]);
     }, "back navigation settles", 60000, 1000);
     const navAfterBack = await rpc("nav.state", { tab_id: tabId });
     assert(navAfterBack.can_go_forward === true, "can_go_forward after back");
 
     phase("nav.forward");
     const fwd = await rpc("nav.forward", { tab_id: tabId });
-    assert(String(fwd.url).includes("iana.org"), "nav.forward returns next page", String(fwd.url));
+    assert(String(fwd.url).includes(SITE_B_HOST), "nav.forward returns next page", String(fwd.url));
     await waitFor(async () => {
       const nav = await rpc("nav.state", { tab_id: tabId });
-      return !nav.is_loading && nav.url.includes("iana.org");
+      return !nav.is_loading && nav.url.includes(SITE_B_HOST);
     }, "forward navigation settles", 60000, 1000);
     ok("back/forward use engine history");
 
@@ -426,17 +435,17 @@ async function main() {
     // ---- 6. independent tabs ----
     phase("independent-tabs");
     const second = await rpc("tabs.create", {
-      url: "https://www.rfc-editor.org/rfc/rfc2616", activate: true,
+      url: SITE_C, activate: true,
     });
     const secondId = second.tab_id;
     await waitFor(async () => {
       const nav = await rpc("nav.state", { tab_id: secondId });
-      return !nav.is_loading && nav.url.includes("rfc-editor.org");
+      return !nav.is_loading && nav.url.includes(SITE_C_HOST);
     }, "second tab navigation", 60000, 1000);
     const firstNav = await rpc("nav.state", { tab_id: tabId });
     const secondNav = await rpc("nav.state", { tab_id: secondId });
     assert(
-      firstNav.url.includes("iana.org") && secondNav.url.includes("rfc-editor.org"),
+      firstNav.url.includes(SITE_B_HOST) && secondNav.url.includes(SITE_C_HOST),
       "tabs are independent pages",
       `tab1=${firstNav.url} tab2=${secondNav.url}`,
     );
@@ -486,12 +495,15 @@ async function main() {
     try { execFileSync("pkill", ["-f", `remote-debugging-port=${VIEWER_PORT}`]); } catch {}
   }
 
+  note(`MAIN BODY DONE (${results.filter((r) => !r.pass).length} failures)`);
   const failed = results.filter((r) => !r.pass);
   console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
   if (failed.length) {
     for (const f of failed) console.error(`FAILED: ${f.name}: ${f.detail}`);
-    process.exit(1);
   }
+  // Exit explicitly: undici keep-alive sockets otherwise keep the event loop
+  // alive and a watchdog kills a fully-passing run (observed locally + in CI).
+  process.exit(failed.length ? 1 : 0);
 }
 
 // Global watchdog: never hang the runner silently.

@@ -1,69 +1,99 @@
-# integration progress 2026-12-19T03:00:25.993Z
-2026-12-19T03:00:26.071Z wait ok sol /health
-2026-12-19T03:00:27.281Z wait ok viewer chrome CDP
-2026-12-19T03:00:27.281Z PASS viewer chrome ready
-2026-12-19T03:00:30.200Z rpc -> app.status
-2026-12-19T03:00:30.208Z rpc -> app.status
-2026-12-19T03:00:30.213Z wait ok engine attach
-2026-12-19T03:00:30.213Z PASS sol started with engine attached — 0.1.0
-2026-12-19T03:00:30.214Z rpc -> tabs.create
-2026-12-19T03:00:32.070Z wait ok new-tab page visible
-2026-12-19T03:00:34.912Z PASS new-tab page renders
-2026-12-19T03:00:34.913Z rpc -> tabs.create
-2026-12-19T03:00:35.006Z rpc -> nav.state
-2026-12-19T03:00:36.009Z rpc -> nav.state
-2026-12-19T03:00:36.012Z rpc -> tabs.get
-2026-12-19T03:00:36.013Z wait ok example.com navigation
-2026-12-19T03:00:36.013Z rpc -> tabs.get
-2026-12-19T03:00:36.014Z wait ok example.com title
-2026-12-19T03:00:36.014Z PASS address-bar navigation loads real site — https://example.com/ · Example Domain
-2026-12-19T03:00:39.477Z rpc -> nav.goto
-2026-12-19T03:00:39.586Z rpc -> nav.state
-2026-12-19T03:00:40.595Z rpc -> nav.state
-2026-12-19T03:00:40.597Z wait ok iana.org navigation
-2026-12-19T03:00:40.597Z PASS second site navigates — iana.org
-2026-12-19T03:00:40.597Z PHASE back/forward
-2026-12-19T03:00:40.597Z rpc -> nav.back
-2026-12-19T03:00:40.601Z PASS nav.back returns previous page — https://example.com/
-2026-12-19T03:00:40.601Z rpc -> nav.state
-2026-12-19T03:00:41.605Z rpc -> nav.state
-2026-12-19T03:00:41.607Z wait ok back navigation settles
-2026-12-19T03:00:41.607Z rpc -> nav.state
-2026-12-19T03:00:41.609Z PASS can_go_forward after back
-2026-12-19T03:00:41.609Z PHASE nav.forward
-2026-12-19T03:00:41.609Z rpc -> nav.forward
-2026-12-19T03:00:41.612Z PASS nav.forward returns next page — https://www.iana.org/domains/reserved
-2026-12-19T03:00:41.612Z rpc -> nav.state
-2026-12-19T03:00:42.615Z rpc -> nav.state
-2026-12-19T03:00:42.617Z wait ok forward navigation settles
-2026-12-19T03:00:42.617Z PASS back/forward use engine history
-2026-12-19T03:00:42.617Z PHASE reload
-2026-12-19T03:00:42.617Z rpc -> nav.reload
-2026-12-19T03:00:42.620Z rpc -> nav.state
-2026-12-19T03:00:42.645Z wait ok reload loading state
-2026-12-19T03:00:42.645Z rpc -> nav.state
-2026-12-19T03:00:43.660Z rpc -> nav.state
-2026-12-19T03:00:43.662Z wait ok reload completes
-2026-12-19T03:00:43.662Z PASS reload works — loading transition observed: true
-2026-12-19T03:00:43.662Z PHASE independent-tabs
-2026-12-19T03:00:43.662Z rpc -> tabs.create
-2026-12-19T03:00:44.647Z rpc -> nav.state
-2026-12-19T03:00:45.649Z rpc -> nav.state
-2026-12-19T03:00:45.651Z wait ok second tab navigation
-2026-12-19T03:00:45.651Z rpc -> nav.state
-2026-12-19T03:00:45.652Z rpc -> nav.state
-2026-12-19T03:00:45.654Z PASS tabs are independent pages — tab1=https://www.iana.org/domains/reserved tab2=https://www.rfc-editor.org/info/rfc2616/
-2026-12-19T03:00:45.654Z rpc -> tabs.activate
-2026-12-19T03:00:48.544Z PHASE theme-menu-resize
-2026-12-19T03:00:48.544Z rpc -> settings.set
-2026-12-19T03:00:48.545Z rpc -> settings.get
-2026-12-19T03:00:48.546Z PASS theme setting persists — dark
-2026-12-19T03:00:54.041Z PASS theme + menu + resize screenshots captured
-2026-12-19T03:00:54.041Z PHASE frames-close
-2026-12-19T03:00:54.064Z PASS live page frame is a real render — 50246 bytes
-2026-12-19T03:00:54.064Z rpc -> tabs.close
-2026-12-19T03:00:54.066Z rpc -> tabs.list
-2026-12-19T03:00:54.067Z PASS tab close removes the engine page
-2026-12-19T03:00:54.067Z PASS tab lifecycle complete
-2026-12-19T03:00:54.067Z rpc -> settings.set
-2026-12-19T03:20:26.071Z WATCHDOG fired at 20 minutes
+# integration progress 2026-12-19T03:37:36.931Z
+2026-12-19T03:37:37.010Z wait ok sol /health
+2026-12-19T03:37:37.417Z wait ok viewer chrome CDP
+2026-12-19T03:37:37.417Z PASS viewer chrome ready
+2026-12-19T03:37:40.270Z rpc -> app.status
+2026-12-19T03:37:40.276Z rpc <- app.status
+2026-12-19T03:37:40.276Z rpc -> app.status
+2026-12-19T03:37:40.279Z rpc <- app.status
+2026-12-19T03:37:40.279Z wait ok engine attach
+2026-12-19T03:37:40.279Z PASS sol started with engine attached — 0.1.0
+2026-12-19T03:37:40.279Z rpc -> tabs.create
+2026-12-19T03:37:40.312Z rpc <- tabs.create
+2026-12-19T03:37:42.128Z wait ok new-tab page visible
+2026-12-19T03:37:45.002Z PASS new-tab page renders
+2026-12-19T03:37:45.002Z rpc -> tabs.create
+2026-12-19T03:37:45.457Z rpc <- tabs.create
+2026-12-19T03:37:45.457Z rpc -> nav.state
+2026-12-19T03:37:45.491Z rpc <- nav.state
+2026-12-19T03:37:45.491Z rpc -> tabs.get
+2026-12-19T03:37:45.493Z rpc <- tabs.get
+2026-12-19T03:37:46.494Z rpc -> nav.state
+2026-12-19T03:37:46.499Z rpc <- nav.state
+2026-12-19T03:37:46.499Z rpc -> tabs.get
+2026-12-19T03:37:46.501Z rpc <- tabs.get
+2026-12-19T03:37:46.501Z wait ok example.com navigation
+2026-12-19T03:37:46.501Z rpc -> tabs.get
+2026-12-19T03:37:46.503Z rpc <- tabs.get
+2026-12-19T03:37:46.503Z wait ok example.com title
+2026-12-19T03:37:46.503Z PASS address-bar navigation loads real site — https://github.com/solfain/sol-browser · GitHub - solfain/sol-browser · GitHub
+2026-12-19T03:37:50.008Z rpc -> nav.goto
+2026-12-19T03:37:50.087Z rpc <- nav.goto
+2026-12-19T03:37:50.087Z rpc -> nav.state
+2026-12-19T03:37:51.090Z rpc -> nav.state
+2026-12-19T03:37:51.094Z rpc <- nav.state
+2026-12-19T03:37:51.094Z wait ok iana.org navigation
+2026-12-19T03:37:51.094Z PASS second site navigates — iana.org
+2026-12-19T03:37:51.094Z PHASE back/forward
+2026-12-19T03:37:51.094Z rpc -> nav.back
+2026-12-19T03:37:51.102Z rpc <- nav.back
+2026-12-19T03:37:51.102Z PASS nav.back returns previous page — https://github.com/solfain/sol-browser
+2026-12-19T03:37:51.102Z rpc -> nav.state
+2026-12-19T03:37:51.476Z rpc <- nav.state
+2026-12-19T03:37:52.477Z rpc -> nav.state
+2026-12-19T03:37:52.479Z rpc <- nav.state
+2026-12-19T03:37:52.479Z wait ok back navigation settles
+2026-12-19T03:37:52.479Z rpc -> nav.state
+2026-12-19T03:37:52.481Z rpc <- nav.state
+2026-12-19T03:37:52.481Z PASS can_go_forward after back
+2026-12-19T03:37:52.481Z PHASE nav.forward
+2026-12-19T03:37:52.481Z rpc -> nav.forward
+2026-12-19T03:37:52.484Z rpc <- nav.forward
+2026-12-19T03:37:52.485Z PASS nav.forward returns next page — https://registry.npmjs.org/ws
+2026-12-19T03:37:52.485Z rpc -> nav.state
+2026-12-19T03:37:53.488Z rpc -> nav.state
+2026-12-19T03:37:53.490Z rpc <- nav.state
+2026-12-19T03:37:53.490Z wait ok forward navigation settles
+2026-12-19T03:37:53.490Z PASS back/forward use engine history
+2026-12-19T03:37:53.491Z PHASE reload
+2026-12-19T03:37:53.491Z rpc -> nav.reload
+2026-12-19T03:37:53.494Z rpc <- nav.reload
+2026-12-19T03:37:53.494Z rpc -> nav.state
+2026-12-19T03:37:53.561Z rpc <- nav.state
+2026-12-19T03:37:53.561Z wait ok reload loading state
+2026-12-19T03:37:53.561Z rpc -> nav.state
+2026-12-19T03:37:53.574Z rpc <- nav.state
+2026-12-19T03:37:53.574Z wait ok reload completes
+2026-12-19T03:37:53.574Z PASS reload works — loading transition observed: true
+2026-12-19T03:37:53.574Z PHASE independent-tabs
+2026-12-19T03:37:53.574Z rpc -> tabs.create
+2026-12-19T03:37:53.675Z rpc <- tabs.create
+2026-12-19T03:37:53.676Z rpc -> nav.state
+2026-12-19T03:37:54.678Z rpc -> nav.state
+2026-12-19T03:37:54.681Z rpc <- nav.state
+2026-12-19T03:37:54.681Z wait ok second tab navigation
+2026-12-19T03:37:54.681Z rpc -> nav.state
+2026-12-19T03:37:54.683Z rpc <- nav.state
+2026-12-19T03:37:54.683Z rpc -> nav.state
+2026-12-19T03:37:54.684Z rpc <- nav.state
+2026-12-19T03:37:54.684Z PASS tabs are independent pages — tab1=https://registry.npmjs.org/ws tab2=https://pypi.org/project/Flask/
+2026-12-19T03:37:54.685Z rpc -> tabs.activate
+2026-12-19T03:37:54.686Z rpc <- tabs.activate
+2026-12-19T03:37:57.805Z PHASE theme-menu-resize
+2026-12-19T03:37:57.805Z rpc -> settings.set
+2026-12-19T03:37:57.809Z rpc <- settings.set
+2026-12-19T03:37:57.809Z rpc -> settings.get
+2026-12-19T03:37:57.810Z rpc <- settings.get
+2026-12-19T03:37:57.810Z PASS theme setting persists — dark
+2026-12-19T03:38:03.854Z PASS theme + menu + resize screenshots captured
+2026-12-19T03:38:03.854Z PHASE frames-close
+2026-12-19T03:38:03.891Z PASS live page frame is a real render — 169531 bytes
+2026-12-19T03:38:03.891Z rpc -> tabs.close
+2026-12-19T03:38:03.893Z rpc <- tabs.close
+2026-12-19T03:38:03.893Z rpc -> tabs.list
+2026-12-19T03:38:03.895Z rpc <- tabs.list
+2026-12-19T03:38:03.895Z PASS tab close removes the engine page
+2026-12-19T03:38:03.895Z PASS tab lifecycle complete
+2026-12-19T03:38:03.895Z rpc -> settings.set
+2026-12-19T03:38:03.897Z rpc <- settings.set
+2026-12-19T03:38:03.916Z MAIN BODY DONE (0 failures)
