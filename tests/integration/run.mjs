@@ -101,6 +101,10 @@ class Cdp {
         msg.error ? reject(new Error(msg.error.message)) : resolve(msg.result);
       }
     });
+    ws.addEventListener("close", () => {
+      for (const { reject } of this.pending.values()) reject(new Error("cdp connection closed"));
+      this.pending.clear();
+    });
   }
   static async connect(url) {
     const ws = new WebSocket(url);
@@ -113,11 +117,20 @@ class Cdp {
   send(method, params = {}) {
     const id = ++this.id;
     return new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
+      const timer = setTimeout(() => {
+        this.pending.delete(id);
+        reject(new Error(`cdp timeout on ${method} (20s)`));
+      }, 20000);
+      this.pending.set(id, {
+        resolve: (v) => { clearTimeout(timer); resolve(v); },
+        reject: (e) => { clearTimeout(timer); reject(e); },
+      });
       this.ws.send(JSON.stringify({ id, method, params }));
     });
   }
   close() {
+    for (const { reject } of this.pending.values()) reject(new Error("cdp connection closed"));
+    this.pending.clear();
     try { this.ws.close(); } catch {}
   }
 }
@@ -414,6 +427,12 @@ async function main() {
     process.exit(1);
   }
 }
+
+// Global watchdog: never hang the runner silently.
+setTimeout(() => {
+  console.log("::error title=integration-watchdog::run exceeded 12 minutes — aborting");
+  process.exit(1);
+}, 12 * 60 * 1000).unref?.();
 
 main().catch((err) => {
   console.error("integration run crashed:", err);
